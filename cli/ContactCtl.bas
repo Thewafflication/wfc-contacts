@@ -21,7 +21,7 @@ Sub Main()
     If words.Count = 0 Then Help: Exit Sub
     If words(1) = "help" Then Help: Exit Sub
     If Not library.OpenHome(IIf(home = "", library.DefaultHome(), home)) Then
-        Print "contactctl: " & library.Problem
+        TellLine "contactctl: " & library.Problem
         EndWithCode 1
     End If
     code = Work()
@@ -30,29 +30,29 @@ Sub Main()
 End Sub
 
 Private Sub Help()
-    Print "contactctl: contacts on the command line"
-    Print ""
-    Print "  contactctl list [words]                 contacts, all or those with the words"
-    Print "  contactctl show <words>                 the card of each contact found"
-    Print "  contactctl import <file.vcf>            vCard 2.1, 3.0 or 4.0"
-    Print "  contactctl export <file.vcf> [words]"
-    Print "  contactctl books"
-    Print "  contactctl add-book <name>"
-    Print "  contactctl accounts"
-    Print "  contactctl add-account <address>        an e-mail address, a domain or https://..."
-    Print "                                          asks for the password, or reads it from a pipe"
-    Print "  contactctl remove-account <address>     the server keeps its contacts"
-    Print "  contactctl sync"
-    Print "  contactctl conflicts                    contacts that were changed here and there"
-    Print "  contactctl resolve <id> mine|theirs|both"
-    Print ""
-    Print "  --book <name>         only this address book"
-    Print "  --version 3.0|4.0     of the exported cards (else each as it is)"
-    Print "  --user <name>         when it is not the e-mail address"
-    Print "  --trust <host>        lets the password go to this host too"
-    Print "  --home <folder>       instead of %APPDATA%\wfc-contacts"
-    Print ""
-    Print "The exit code is 0 when all went well, 1 for a failure, 2 for a wrong call."
+    TellLine "contactctl: contacts on the command line"
+    TellLine ""
+    TellLine "  contactctl list [words]                 contacts, all or those with the words"
+    TellLine "  contactctl show <words>                 the card of each contact found"
+    TellLine "  contactctl import <file.vcf>            vCard 2.1, 3.0 or 4.0"
+    TellLine "  contactctl export <file.vcf> [words]"
+    TellLine "  contactctl books"
+    TellLine "  contactctl add-book <name>"
+    TellLine "  contactctl accounts"
+    TellLine "  contactctl add-account <address>        an e-mail address, a domain or https://..."
+    TellLine "                                          asks for the password, or reads it from a pipe"
+    TellLine "  contactctl remove-account <address>     the server keeps its contacts"
+    TellLine "  contactctl sync"
+    TellLine "  contactctl conflicts                    contacts that were changed here and there"
+    TellLine "  contactctl resolve <id> mine|theirs|both"
+    TellLine ""
+    TellLine "  --book <name>         only this address book"
+    TellLine "  --version 3.0|4.0     of the exported cards (else each as it is)"
+    TellLine "  --user <name>         when it is not the e-mail address"
+    TellLine "  --trust <host>        lets the password go to this host too"
+    TellLine "  --home <folder>       instead of %APPDATA%\wfc-contacts"
+    TellLine ""
+    TellLine "The exit code is 0 when all went well, 1 for a failure, 2 for a wrong call."
 End Sub
 
 Private Function ReadArguments() As Boolean
@@ -76,14 +76,14 @@ Private Function ReadArguments() As Boolean
     i = 1
     Do While i <= all.Count
         If Left$(all(i), 2) = "--" Then
-            If i = all.Count Then Print "contactctl: " & all(i) & " needs a value": Exit Function
+            If i = all.Count Then TellLine "contactctl: " & all(i) & " needs a value": Exit Function
             Select Case all(i)
                 Case "--book": bookName = all(i + 1)
                 Case "--version": version = all(i + 1)
                 Case "--user": user = all(i + 1)
                 Case "--trust": trusted = Trim$(trusted & " " & LCase$(all(i + 1)))
                 Case "--home": home = all(i + 1)
-                Case Else: Print "contactctl: unknown option " & all(i): Exit Function
+                Case Else: TellLine "contactctl: unknown option " & all(i): Exit Function
             End Select
             i = i + 1
         Else
@@ -91,7 +91,7 @@ Private Function ReadArguments() As Boolean
         End If
         i = i + 1
     Loop
-    If version <> "" And version <> "3.0" And version <> "4.0" Then Print "contactctl: the version is 3.0 or 4.0": Exit Function
+    If version <> "" And version <> "3.0" And version <> "4.0" Then TellLine "contactctl: the version is 3.0 or 4.0": Exit Function
     ReadArguments = True
 End Function
 
@@ -103,13 +103,13 @@ Private Function Rest_(ByVal first As Long) As String
 End Function
 
 Private Function Fail(ByVal text As String) As Long
-    Print "contactctl: " & text
+    TellLine "contactctl: " & text
     Fail = 1
 End Function
 
 Private Function Needs(ByVal count As Long, ByVal what As String) As Boolean
     Needs = words.Count < count + 1
-    If Needs Then Print "contactctl: " & words(1) & " needs " & what
+    If Needs Then TellLine "contactctl: " & words(1) & " needs " & what
 End Function
 
 Private Function Work() As Long
@@ -122,35 +122,35 @@ Private Function Work() As Long
     Select Case words(1)
         Case "list"
             For Each entry In library.Find(Rest_(2), book)
-                Print Left$(entry.Item.Id, 8) & "  " & entry.Name & ListPart(entry.Organization, entry.Name) & ListPart(entry.Mail) & _
+                TellLine Left$(entry.Item.Id, 8) & "  " & entry.Name & ListPart(entry.Organization, entry.Name) & ListPart(entry.Mail) & _
                     ListPart(entry.Phone) & IIf(entry.Kind = "group", "  (group)", "") & IIf(entry.HasConflict, "  (conflict)", "") & _
                     IIf(entry.Problem <> "", "  (not taken by the server: " & entry.Problem & ")", "")
             Next
         Case "show"
             If Needs(1, "words to search for") Then Work = 2: Exit Function
             For Each entry In library.Find(Rest_(2), book)
-                Print Replace(library.BookOf(entry.BookId).CardText(entry), vbCrLf, vbLf)
+                TellLine Replace(library.BookOf(entry.BookId).CardText(entry), vbCrLf, vbLf)
             Next
         Case "import"
             If Needs(1, "a file") Then Work = 2: Exit Function
             If book Is Nothing Then Set book = library.Books(1)
             good = library.ImportFile(FullPath(words(2)), book, problems, added, changed, same)
             For Each one In problems
-                Print "note: " & one
+                TellLine "note: " & one
             Next
             If Not good Then Work = Fail(library.Problem): Exit Function
-            Print added & " new, " & changed & " changed, " & same & " already there, in " & book.Name
+            TellLine added & " new, " & changed & " changed, " & same & " already there, in " & book.Name
         Case "export"
             If Needs(1, "a file") Then Work = 2: Exit Function
             Set found = library.Find(Rest_(3), book)
             If Not library.ExportFile(FullPath(words(2)), found, version) Then Work = Fail(library.Problem): Exit Function
-            Print found.Count & " contacts written"
+            TellLine found.Count & " contacts written"
         Case "books"
             For Each book In library.Books
                 Set account = library.AccountOf(book.AccountId)
                 report = "on this PC"
                 If Not account Is Nothing Then report = account.Name
-                Print Left$(book.Id, 8) & "  " & book.Name & "  " & book.Visible().Count & " contacts  " & report & _
+                TellLine Left$(book.Id, 8) & "  " & book.Name & "  " & book.Visible().Count & " contacts  " & report & _
                     IIf(book.ReadOnly, "  (read only)", "") & IIf(book.Waiting > 0, "  (" & book.Waiting & " to send)", "") & _
                     IIf(book.LastProblem <> "", "  (" & book.LastProblem & ")", "")
             Next
@@ -159,7 +159,7 @@ Private Function Work() As Long
             If library.CreateBook(Rest_(2)) Is Nothing Then Work = Fail(library.Problem)
         Case "accounts"
             For Each account In library.Accounts
-                Print Left$(account.Id, 8) & "  " & account.Name & "  " & account.UserName & "  " & account.Start
+                TellLine Left$(account.Id, 8) & "  " & account.Name & "  " & account.UserName & "  " & account.Start
             Next
         Case "add-account"
             If Needs(1, "an address") Then Work = 2: Exit Function
@@ -170,28 +170,28 @@ Private Function Work() As Long
             If account Is Nothing Then Work = Fail("there is no account " & words(2)): Exit Function
             If Not library.RemoveAccount(account) Then Work = Fail(library.Problem)
         Case "sync"
-            If library.Accounts.Count = 0 Then Print "There is no account. See contactctl add-account."
+            If library.Accounts.Count = 0 Then TellLine "There is no account. See contactctl add-account."
             For Each account In library.Accounts
                 good = library.SyncAccount(account, report)
-                Print Replace(report, vbCrLf, vbLf);
+                TellPart Replace(report, vbCrLf, vbLf)
                 If Not good Then Work = Fail(account.Name & ": " & library.Problem)
             Next
-            If library.ConflictCount > 0 Then Print library.ConflictCount & " conflicts: see contactctl conflicts"
+            If library.ConflictCount > 0 Then TellLine library.ConflictCount & " conflicts: see contactctl conflicts"
         Case "conflicts"
             For Each entry In library.Find("", book)
                 If entry.HasConflict Then
                     Set book = library.BookOf(entry.BookId)
-                    Print Left$(entry.Item.Id, 8) & "  " & entry.Name & "  in " & book.Name
-                    Print "--- the server's, in use now"
-                    Print Replace(book.CardText(entry), vbCrLf, vbLf);
-                    Print "--- mine"
-                    Print Replace(book.ConflictCard(entry).Format(), vbCrLf, vbLf)
+                    TellLine Left$(entry.Item.Id, 8) & "  " & entry.Name & "  in " & book.Name
+                    TellLine "--- the server's, in use now"
+                    TellPart Replace(book.CardText(entry), vbCrLf, vbLf)
+                    TellLine "--- mine"
+                    TellLine Replace(book.ConflictCard(entry).Format(), vbCrLf, vbLf)
                     Set book = Nothing
                 End If
             Next
         Case "resolve"
             If Needs(2, "the id of a contact, and mine, theirs or both") Then Work = 2: Exit Function
-            If InStr(" mine theirs both ", " " & words(3) & " ") = 0 Then Print "contactctl: say mine, theirs or both": Work = 2: Exit Function
+            If InStr(" mine theirs both ", " " & words(3) & " ") = 0 Then TellLine "contactctl: say mine, theirs or both": Work = 2: Exit Function
             For Each entry In library.Find("", book)
                 If Len(words(2)) >= 4 And Left$(entry.Item.Id, Len(words(2))) = words(2) And entry.HasConflict Then
                     If Not library.BookOf(entry.BookId).Resolve(entry, words(3)) Then Work = Fail("that did not work")
@@ -200,7 +200,7 @@ Private Function Work() As Long
             Next
             Work = Fail("there is no conflict " & words(2))
         Case Else
-            Print "contactctl: unknown command " & words(1) & "; see contactctl help"
+            TellLine "contactctl: unknown command " & words(1) & "; see contactctl help"
             Work = 2
     End Select
 End Function
@@ -223,17 +223,17 @@ End Function
 
 Private Function AddAccount(ByVal address As String) As Long
     Dim account As ContactAccount, password As String, book As ContactBook
-    Print "Password: ";
+    TellPart "Password: "
     password = ReadSecretLine()
-    Print ""
+    TellLine ""
     Set account = library.AddAccount(address, user, password, trusted)
     If account Is Nothing Then
         AddAccount = Fail(library.Problem)
-        If library.AskForHost <> "" Then Print "If that is right, add: --trust " & library.AskForHost
+        If library.AskForHost <> "" Then TellLine "If that is right, add: --trust " & library.AskForHost
         Exit Function
     End If
     For Each book In library.Books
-        If book.AccountId = account.Id Then Print "Found " & book.Name
+        If book.AccountId = account.Id Then TellLine "Found " & book.Name
     Next
-    Print "Now run: contactctl sync"
+    TellLine "Now run: contactctl sync"
 End Function

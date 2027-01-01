@@ -34,6 +34,7 @@ Class=WfcDavTransport; ..\lib\wfc-dav\WfcDavTransport.cls
 Class=WfcDavWinHttp; ..\lib\wfc-dav\WfcDavWinHttp.cls
 Module=WfcDavWindows; ..\lib\wfc-dav\WfcDavWindows.bas
 Module=WfcDavXml; ..\lib\wfc-dav\WfcDavXml.bas
+IconForm="frmMain"
 Startup="Sub Main"
 Name="Contacts"
 Title="WFC Contacts"

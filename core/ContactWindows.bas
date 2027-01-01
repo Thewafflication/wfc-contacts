@@ -13,6 +13,10 @@ Private Declare Function ReadConsoleW Lib "kernel32" ( _
     ByVal handle As Long, result As Byte, ByVal letters As Long, done As Long, ByVal control As Long) As Long
 Private Declare Function ReadFile Lib "kernel32" ( _
     ByVal file As Long, bytes As Byte, ByVal size As Long, done As Long, ByVal overlapped As Long) As Long
+Private Declare Function WriteConsoleW Lib "kernel32" ( _
+    ByVal handle As Long, text As Byte, ByVal letters As Long, done As Long, ByVal reserved As Long) As Long
+Private Declare Function WriteFile Lib "kernel32" ( _
+    ByVal file As Long, bytes As Byte, ByVal size As Long, done As Long, ByVal overlapped As Long) As Long
 Private Declare Function GetCurrentProcessId Lib "kernel32" () As Long
 Private Declare Function OpenProcess Lib "kernel32" (ByVal access As Long, ByVal inherit As Long, ByVal id As Long) As Long
 Private Declare Function CloseHandle Lib "kernel32" (ByVal handle As Long) As Long
@@ -105,6 +109,28 @@ Public Function ReadSecretLine() As String
     End If
     ReadSecretLine = Replace(Replace(text, vbCr, ""), vbLf, "")
 End Function
+
+' Writes a line at once. (What `Print` still holds is lost in EndWithCode.)
+Public Sub TellLine(ByVal text As String)
+    TellPart text & vbLf
+End Sub
+
+' To the console in letters, to a file or another program as UTF-8.
+Public Sub TellPart(ByVal text As String)
+    Dim handle As Long, mode As Long, bytes() As Byte, done As Long, at As Long
+    text = Replace(Replace(text, vbCr, ""), vbLf, vbCrLf)
+    If text = "" Then Exit Sub
+    handle = GetStdHandle(-11)
+    If GetConsoleMode(handle, mode) <> 0 Then
+        For at = 1 To Len(text) Step 8000
+            bytes = Mid$(text, at, 8000)
+            WriteConsoleW handle, bytes(0), (UBound(bytes) + 1) \ 2, done, 0
+        Next
+    Else
+        bytes = Utf8Bytes(text)
+        WriteFile handle, bytes(0), UBound(bytes) + 1, done, 0
+    End If
+End Sub
 
 Public Sub EndWithCode(ByVal code As Long)
     ExitProcess code

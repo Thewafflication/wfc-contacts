@@ -12,6 +12,19 @@ Two programs use the same address book:
 - `contacts.exe` has windows.
 - `contactctl.exe` works on the command line: `contactctl help` lists what it can do.
 
+## Install
+
+Run `wfc-contacts-setup-x64-<version>.exe`; [Build](#build) says how to make
+it. It installs for you only, without administrator rights, and puts Contacts
+in the start menu. Run a newer one to update. Windows lists it under **Installed
+apps**, where you can remove it; your contacts stay.
+
+Without a window: `/silent`, with `/folder:<path>`, `/desktop` for a shortcut
+there, `/novcf` to leave `.vcf` files alone, `/log:<file>`, or `/remove`. The exit
+code is 0 when all went well.
+
+The setup program is not signed, so Windows may warn about it after a download.
+
 ## What works
 
 - People, companies and groups, with photos and any number of phones, mail
@@ -39,7 +52,7 @@ Two programs use the same address book:
 - The mouse wheel does not move the lists.
 - No printing, no CSV files, no search for duplicates.
 - The password of a proxy cannot be set.
-- It needs 64-bit Windows, and was tried on Windows 11 only.
+- It needs 64-bit Windows 10 or later, and was tried on Windows 11 only.
 
 ## Safety
 
@@ -65,6 +78,15 @@ git submodule update --init
 The programs are in `bin` then. On a PC without the Visual C++ runtime they may
 need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
 
+The setup program, in `out/installer`:
+
+```powershell
+./installer/Build-Installer.ps1 -Wfc <wfc.exe with the runtime linked in>
+```
+
+[The design](docs/design.md#setup-program) says how to get such a `wfc.exe`.
+Without `-Wfc` it takes the one on the `PATH`, for trying it on this PC.
+
 ## Test
 
 ```powershell
@@ -73,7 +95,8 @@ need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc
 
 It needs Python 3.9 and takes about a minute. It starts a CardDAV server on
 127.0.0.1 and uses made-up contacts only. `-Real <address> -User -Password`
-runs the programs against another server, for example Radicale.
+runs the programs against another server, for example Radicale. The setup
+program is tested too when it is built.
 
 ## Folders
 
@@ -83,6 +106,8 @@ runs the programs against another server, for example Radicale.
 | `cli` | The program for the command line |
 | `core` | Cards, address books, accounts |
 | `lib/wfc-dav` | [WFC DAV](lib/wfc-dav/README.md), the library for CardDAV and CalDAV |
+| `lib/wfc-setup` | WFC Setup, the library for the setup program |
+| `installer` | The setup program and its pictures |
 | `docs` | [Design](docs/design.md) and [standards](docs/standards.md) |
 | `tests` | The tests |
 

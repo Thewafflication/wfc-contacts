@@ -8,6 +8,9 @@ Python 3.9 or later and openssl (it comes with Git) must be there. The windows
 open on a desktop of their own, so nothing shows while the tests run. Pictures
 of them are in out/tests/<name>/shots afterwards. All data are made up.
 
+-Programs takes built programs from a folder instead, for example the installed
+ones. The setup program is tested only if it was built: installer/Build-Installer.ps1.
+
 -Real runs the programs against another server instead, for example Radicale on
 this PC. The user should have no address book there yet.
 
@@ -22,6 +25,7 @@ this PC. The user should have no address book there yet.
 param(
     [string]$Wfc = 'wfc',
     [string]$Python = 'python',
+    [string]$Programs = '',
     [string]$Real = '',
     [string]$User = 'eva',
     [string]$Password = 'example'
@@ -34,7 +38,11 @@ if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 $null = New-Item -ItemType Directory -Force $work
 $work = (Resolve-Path $work).Path
 
-& "$root/Build.ps1" -Wfc $Wfc -Output "$work/bin"
+if ($Programs) { $null = New-Item -ItemType Directory "$work/bin"; Copy-Item "$Programs/*.exe" "$work/bin" }
+else { & "$root/Build.ps1" -Wfc $Wfc -Output "$work/bin" }
+$names = 'Core', 'CommandLine', 'Windows', 'WindowsAccount', 'Automatic'
+if (Get-ChildItem "$root/out/installer/*.exe" -ErrorAction SilentlyContinue) { $names += 'InstallerWizard', 'InstallerSilent' }
+else { 'skip  Installer  (not built)' }
 
 if ($Real) {
     $more = @{ Root = $root; Server = $Real; Wfc = $Wfc; Programs = "$work\bin"; User = $User; Password = $Password }
@@ -58,7 +66,7 @@ try {
     $address = "http://127.0.0.1:$(((Get-Content "$work\ports") -split ' ')[0])/"
 
     # Each has a folder and a part of the server of its own, so they run at once.
-    $jobs = foreach ($name in 'Core', 'CommandLine', 'Windows', 'WindowsAccount', 'Automatic') {
+    $jobs = foreach ($name in $names) {
         Start-ThreadJob -Name $name -ArgumentList $name, $root, $work, $address, $Wfc -ScriptBlock {
             param($name, $root, $work, $address, $wfc)
             & "$root/tests/Test-$name.ps1" -Root $root -Work "$work\$name" -Server $address -Wfc $wfc -Programs "$work\bin"

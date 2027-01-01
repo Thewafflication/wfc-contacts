@@ -8,6 +8,7 @@
 | `contactctl.exe` | The same address book on the command line: import, export, search, sync |
 | `core/` | The sources both use: cards, books, accounts |
 | `lib/wfc-dav` | The library [WFC DAV](../lib/wfc-dav/README.md), a submodule: HTTP, CardDAV, synchronization, content lines |
+| `installer` | The setup program, with the library WFC Setup in `lib/wfc-setup` |
 
 A calendar program would take `lib/wfc-dav` and nothing of this repository.
 
@@ -74,3 +75,26 @@ The rules are in the [design of WFC DAV](../lib/wfc-dav/docs/design.md#synchroni
 A conflict shows as a mark on the contact. The user sees both versions side by
 side and takes the server's, their own, or both as two contacts. Until then
 nothing of it is deleted.
+
+## Setup program
+
+`installer/Build-Installer.ps1` packs both programs into one. It installs in
+`%LOCALAPPDATA%\Programs\WFC Contacts` or a folder you choose, and writes only below
+`HKCU`: the entry in the list of installed apps, and a file type that Explorer
+shows under **Open with** for `.vcf`. It never makes itself the standard program.
+
+- It changes nothing while Contacts is open.
+- It keeps a copy of itself as `setup.exe` for the removal. The removal deletes
+  the files it has written, by name, and the folder only if it is empty then. A
+  hidden `cmd.exe` deletes `setup.exe` after it has ended.
+- The contacts in `%APPDATA%\wfc-contacts` stay, always.
+
+Programs that the released WFC builds need the Visual C++ runtime, which a new
+Windows does not have. A `wfc.exe` that has it linked in makes programs without that
+need, and is for the setup program that you give away:
+
+```powershell
+git clone --recurse-submodules -b 0.9.20 https://github.com/Thewafflication/wfc
+cmake -S wfc -B out -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DWFC_BUILD_TESTS=OFF
+cmake --build out --config Release --target wfc
+```

@@ -1,6 +1,13 @@
 Attribute VB_Name = "ContactsMain"
 Option Explicit
 
+Private Declare Function GetModuleFileNameW Lib "kernel32" ( _
+    ByVal module As Long, path As Byte, ByVal size As Long) As Long
+Private Declare Function ExtractIconExW Lib "shell32" ( _
+    path As Byte, ByVal index As Long, large As Long, small As Long, ByVal count As Long) As Long
+Private Declare Function SendMessageA Lib "user32" ( _
+    ByVal window As Long, ByVal message As Long, ByVal first As Long, ByVal second As Long) As Long
+
 ' contacts: the address book with windows.
 '   contacts [file.vcf]       imports the file
 
@@ -157,3 +164,14 @@ Public Function ShowPicture(bytes() As Byte, ByVal size As Long, ByVal kind As S
     Set target.Picture = picture
     ShowPicture = Err.Number = 0
 End Function
+
+' The icon of the .exe in the window, in both sizes. (A form itself reads only
+' icons with hard edges.)
+Public Sub UseProgramIcon(ByVal window As Long)
+    Dim path(0 To 2079) As Byte, large(0 To 1) As Long, small(0 To 1) As Long
+    ' (A handle has 64 bits, and Windows uses 32 of them.)
+    If GetModuleFileNameW(0, path(0), 1040) = 0 Then Exit Sub
+    ExtractIconExW path(0), 0, large(0), small(0), 1
+    If large(0) <> 0 Then SendMessageA window, &H80, 1, large(0)
+    If small(0) <> 0 Then SendMessageA window, &H80, 0, small(0)
+End Sub

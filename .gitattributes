@@ -9,3 +9,4 @@
 *.png binary
 *.py eol=lf
 *.vcf -text
+*.frx binary

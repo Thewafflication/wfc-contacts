@@ -13,6 +13,7 @@ Begin VB.Form frmMain
       Italic          =   0   'False
       Strikethrough   =   0   'False
    EndProperty
+   Icon            =   "frmMain.frx":0000
    KeyPreview      =   -1  'True
    ScaleHeight     =   7800
    ScaleWidth      =   12600
@@ -449,6 +450,7 @@ Private quickTest As Long           ' seconds; the tests cannot wait for minutes
 Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     Set library = opened
     Show
+    UseProgramIcon hwnd
     ShowSide "all", ""
     If library.Books.Count = 1 And shown.Count = 0 And library.Accounts.Count = 0 Then _
         lblStatus.Caption = "Add an account or import a file to begin. All works without an account too."

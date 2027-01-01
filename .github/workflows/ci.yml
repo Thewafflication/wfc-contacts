@@ -17,8 +17,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: true
+      # (lib/wfc-setup is private, and only the setup program needs it.)
+      - run: git submodule update --init lib/wfc-dav
       - name: Get WFC
         shell: pwsh
         env:

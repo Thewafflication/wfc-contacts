@@ -1,3 +1,6 @@
 [submodule "lib/wfc-dav"]
 	path = lib/wfc-dav
 	url = ../wfc-dav
+[submodule "lib/wfc-setup"]
+	path = lib/wfc-setup
+	url = ../wfc-setup

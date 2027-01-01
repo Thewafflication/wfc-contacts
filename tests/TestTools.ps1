@@ -74,7 +74,9 @@ function Invoke-Ui {
         [Parameter(Mandatory)][string[]]$Script,
         [Parameter(Mandatory)][string]$Folder,
         [hashtable]$Environment = @{},
-        [int]$Seconds = 60
+        [int]$Seconds = 60,
+        # Seconds the desktop stays for programs that this one starts at its end.
+        [int]$Linger = 0
     )
     $null = New-Item -ItemType Directory -Force "$Folder/shots"
     $file = Join-Path $Folder 'ui.txt'
@@ -83,7 +85,7 @@ function Invoke-Ui {
     $command = @($Program) + $Arguments + @('--ui-script', $file, '--screenshots', "$Folder\shots") |
         ForEach-Object { "`"$_`"" }
     # (cmd gives the output a file; the window is on the hidden desktop too.)
-    [IO.File]::WriteAllText("$Folder\run.cmd", "@$($command -join ' ') >`"$output`" 2>&1`r`n@exit /b %errorlevel%`r`n")
+    [IO.File]::WriteAllText("$Folder\run.cmd", "@$($command -join ' ') >`"$output`" 2>&1`r`n@set code=%errorlevel%`r`n$(if ($Linger) { "@ping -n $Linger 127.0.0.1 >nul`r`n" })@exit /b %code%`r`n")
     $code = Invoke-Hidden -Program $env:ComSpec -Arguments @('/d', '/c', "$Folder\run.cmd") -Environment $Environment -Seconds $Seconds
     [pscustomobject]@{ Code = $code; Text = if (Test-Path $output) { (Get-Content -Raw $output) } else { '' } }
 }
