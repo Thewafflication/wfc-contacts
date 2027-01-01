@@ -25,6 +25,7 @@ public struct Info { public IntPtr icon; public int index; public uint attribute
 '@
 $null = [Clean.Native]::SetProcessDPIAware()
 $script:good = 0; $script:bad = 0
+trap { "FAIL  stopped: $_ (line $($_.InvocationInfo.ScriptLineNumber))"; exit 99 }
 function Check([string]$Name, $Is, $Should = $true) {
     if ("$Is" -eq "$Should") { $script:good++; "pass  $Name" } else { $script:bad++; "FAIL  $Name`: '$Is', not '$Should'" }
 }
@@ -70,6 +71,8 @@ function Wait-Window($Process) {
 "Windows $([Environment]::OSVersion.Version), $env:PROCESSOR_ARCHITECTURE, user $env:USERNAME, session $((Get-Process -Id $PID).SessionId)"
 "Visual C++ runtime on this Windows: $(Test-Path "$env:SystemRoot\System32\vcruntime140.dll")"
 $env:WFC_CONTACTS_HOME = "$Out\home"
+# (Without them Windows names no such place; the account System has neither.)
+foreach ($place in 'Programs', 'DesktopDirectory') { $null = [Environment]::GetFolderPath($place, 'Create') }
 $shell = New-Object -ComObject WScript.Shell
 $folder = "$env:LOCALAPPDATA\Programs\WFC Contacts"
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WfcContacts'
@@ -103,10 +106,10 @@ $null = & "$folder\contactctl.exe" import "$Out\one.vcf"
 Check 'contactctl imports' $LASTEXITCODE 0
 Check 'contactctl lists' ((& "$folder\contactctl.exe" list | Out-String).Contains('Eva Example'))
 
-$p = Start-Process "$folder\contacts.exe" -PassThru
-Wait-Window $p
-Check 'Contacts runs' $p.HasExited 'False'
 if ($session) {
+    $p = Start-Process "$folder\contacts.exe" -PassThru
+    Wait-Window $p
+    Check 'Contacts runs' $p.HasExited 'False'
     Check 'Contacts opens its window' $p.MainWindowTitle.Contains('Contacts')
     foreach ($size in 1, 0) {
         $icon1 = [Clean.Native]::SendMessageW($p.MainWindowHandle, 0x7f, [IntPtr]$size, [IntPtr]::Zero)
@@ -117,7 +120,15 @@ if ($session) {
     Save-Screen 'contacts'
     $null = $p.CloseMainWindow()
     Check 'Contacts ends' $p.WaitForExit(20000)
-} else { 'note  no desktop here: the windows were not looked at' }
+} else {
+    # Without a desktop WFC keeps the windows to itself, and a script works them.
+    'note  no desktop here: the window was only read, not looked at'
+    [IO.File]::WriteAllLines("$Out\look.ui", @('wait 1500', 'get frmMain.lblStatus caption', 'click frmMain.mnuExit'))
+    $p = Start-Process "$folder\contacts.exe" -ArgumentList '--ui-script', "$Out\look.ui" -RedirectStandardOutput "$Out\look.txt" -PassThru
+    $null = $p.Handle
+    Check 'Contacts starts and ends' "$($p.WaitForExit(60000)) $($p.ExitCode)" 'True 0'
+    Check 'its window counts the contacts' ([IO.File]::ReadAllText("$Out\look.txt").Contains('1 contact'))
+}
 if (-not $p.HasExited) { Stop-Process $p; $p.WaitForExit() }
 
 $line = $values.QuietUninstallString
