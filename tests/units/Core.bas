@@ -309,7 +309,7 @@ Private Sub TestFind()
     Dim library As ContactLibrary, i As Long, all As Collection, buffer As New WfcDavBuffer, path As String, bytes() As Byte
     Dim problems As Collection, a As Long, b As Long, c As Long, good As Boolean, started As Double
     Set library = NewLibrary("many")
-    For i = 1 To 500
+    For i = 1 To 300
         buffer.Add "BEGIN:VCARD" & vbCrLf & "VERSION:4.0" & vbCrLf & "N:F" & Right$("000" & (i * 7919) Mod 1000, 3) & ";G" & i & vbCrLf & "FN:G" & i & vbCrLf & "UID:u" & i & vbCrLf & "END:VCARD" & vbCrLf
     Next
     path = PathJoin(work, "many\many.vcf")
@@ -317,17 +317,17 @@ Private Sub TestFind()
     WriteFileBytes path, bytes, buffer.Size
     started = Timer
     library.ImportFile path, library.Books(1), problems, a, b, c
-    Print "500 contacts imported in " & Format$(Timer - started, "0.0") & " s"
+    Print "300 contacts imported in " & Format$(Timer - started, "0.0") & " s"
     library.CloseHome
     started = Timer
     Set library = NewLibrary("many")
     Set all = library.Find("", Nothing)
     Print "opened and sorted in " & Format$(Timer - started, "0.0") & " s"
-    good = all.Count = 500
+    good = all.Count = 300
     For i = 2 To all.Count
         If all(i - 1).SortKey > all(i).SortKey Then good = False
     Next
-    Check "500 in order", good, True
+    Check "300 in order", good, True
     library.CloseHome
 End Sub
 

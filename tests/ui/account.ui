@@ -1,0 +1,29 @@
+' Adds the account of the test server, and sends a new contact.
+wait 500
+click frmMain.mnuAddAccount
+wait 200
+let frmAccount.txtAddress text @SERVER@
+let frmAccount.txtUser text eva
+let frmAccount.txtPassword text wrong
+click frmAccount.cmdOk
+wait 300
+waitfor frmAccount.cmdOk enabled True
+get frmAccount.lblProblem caption
+let frmAccount.txtPassword text @PASSWORD@
+click frmAccount.cmdOk
+wait 1500
+waitfor frmMain.cmdSync enabled True
+get frmMain.lblStatus caption
+screenshot frmMain account
+click frmMain.cmdNew
+wait 200
+let frmContact.txtFirst text Kim
+let frmContact.txtLast text Testperson
+click frmContact.cmdOk
+wait 200
+get frmMain.lblStatus caption
+click frmMain.cmdSync
+wait 200
+waitfor frmMain.cmdSync enabled True
+get frmMain.lblStatus caption
+click frmMain.mnuExit

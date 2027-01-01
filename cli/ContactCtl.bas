@@ -57,7 +57,7 @@ End Sub
 
 Private Function ReadArguments() As Boolean
     Dim all As New Collection, text As String, i As Long, one As String, word As String, quoted As Boolean, begun As Boolean
-    text = Command$
+    text = CommandText()
     For i = 1 To Len(text)
         one = Mid$(text, i, 1)
         If one = """" Then

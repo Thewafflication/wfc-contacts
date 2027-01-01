@@ -1,0 +1,30 @@
+' The note of Kim was changed elsewhere. Here it is changed too.
+wait 500
+let frmMain.txtSearch text kim
+wait 200
+click frmMain.cmdEdit
+wait 200
+let frmContact.txtNote text From the window
+click frmContact.cmdOk
+wait 200
+click frmMain.cmdSync
+wait 200
+waitfor frmMain.cmdSync enabled True
+let frmMain.txtSearch text kim
+wait 200
+get frmMain.lblConflict visible
+get frmMain.txtDetails text
+screenshot frmMain conflict
+click frmMain.cmdResolve
+wait 300
+get frmConflict.txtMine text
+screenshot frmConflict both
+click frmConflict.cmdMine
+wait 300
+get frmMain.lblConflict visible
+get frmMain.txtDetails text
+click frmMain.cmdSync
+wait 200
+waitfor frmMain.cmdSync enabled True
+get frmMain.lblStatus caption
+click frmMain.mnuExit

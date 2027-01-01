@@ -18,6 +18,7 @@ Private allBooks As Collection
 Private allAccounts As Collection
 Private lockHandle As Long
 Private running As WfcDavSync
+Private working As WfcDavClient     ' what Cancel stops
 Private stopped As Boolean
 
 Private Sub Class_Initialize()
@@ -298,6 +299,7 @@ Public Function AddAccount(ByVal address As String, ByVal user As String, ByVal 
     If password = "" Then Problem = "A password is needed.": Exit Function
     If Not account.SetPassword(password) Then Problem = "Windows cannot protect the password, so it was not saved.": Exit Function
     Set client = account.NewClient(Lively)
+    Set working = client
     TellProgress "Looking for the server..."
     If Not client.Discover(address) Then TakeProblem client: Exit Function
     account.Start = client.StartAddress
@@ -369,6 +371,7 @@ End Function
 Public Sub Cancel()
     stopped = True
     If Not running Is Nothing Then running.Cancel
+    If Not working Is Nothing Then working.Transport.Cancel
 End Sub
 
 ' Synchronizes all books of an account. `report` tells what happened.
@@ -386,6 +389,7 @@ Public Function SyncAccount(ByVal account As ContactAccount, report As String) A
         Exit Function
     End If
     Set client = account.NewClient(Lively)
+    Set working = client
     TellProgress account.Name & ": Signing in..."
     If Not client.Discover(account.Start) Then TakeProblem client: Exit Function
     If Not TakeBooks(account, client) Then Exit Function

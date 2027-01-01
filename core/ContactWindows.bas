@@ -13,6 +13,11 @@ Private Declare Function ReadConsoleW Lib "kernel32" ( _
     ByVal handle As Long, result As Byte, ByVal letters As Long, done As Long, ByVal control As Long) As Long
 Private Declare Function ReadFile Lib "kernel32" ( _
     ByVal file As Long, bytes As Byte, ByVal size As Long, done As Long, ByVal overlapped As Long) As Long
+Private Declare Function GetCurrentProcessId Lib "kernel32" () As Long
+Private Declare Function OpenProcess Lib "kernel32" (ByVal access As Long, ByVal inherit As Long, ByVal id As Long) As Long
+Private Declare Function CloseHandle Lib "kernel32" (ByVal handle As Long) As Long
+Private Declare Function NtQueryInformationProcess Lib "ntdll" ( _
+    ByVal process As Long, ByVal what As Long, result As Byte, ByVal room As Long, size As Long) As Long
 Private Declare Sub ExitProcess Lib "kernel32" (ByVal code As Long)
 
 ' Small letters without accents, to sort and to search.
@@ -36,6 +41,34 @@ Public Function FoldText(ByVal text As String) As String
     If n = 0 Then Exit Function
     ReDim Preserve result(0 To n - 1)
     FoldText = result
+End Function
+
+' The arguments of the program. (Command$ gives a question mark for a letter
+' that is not in the code page of Windows; then Windows is asked itself.)
+Public Function CommandText() As String
+    Dim process As Long, room(0 To 65599) As Byte, size As Long, text As String, at As Long
+    CommandText = Command$
+    If InStr(CommandText, "?") = 0 Then Exit Function
+    process = OpenProcess(&H1000&, 0, GetCurrentProcessId())
+    If process = 0 Then Exit Function
+    If NtQueryInformationProcess(process, 60, room(0), 65600, size) = 0 Then
+        ' A UNICODE_STRING (16 bytes in a program of 64 bits) and its text.
+        at = IIf(size > 16 And room(4) = 0 And room(5) = 0 And room(6) = 0 And room(7) = 0, 16, 8)
+        text = WideText(room, at, CLng(room(0)) + CLng(room(1)) * 256)
+        If Left$(text, 1) = """" Then at = InStr(2, text, """") + 1 Else at = InStr(text & " ", " ")
+        If Not LCase$(Left$(text, at)) Like "*wfc.exe*" Then CommandText = Trim$(Mid$(text, at + 1))
+    End If
+    CloseHandle process
+End Function
+
+Private Function WideText(room() As Byte, ByVal at As Long, ByVal size As Long) As String
+    Dim wide() As Byte, i As Long
+    If size = 0 Then Exit Function
+    ReDim wide(0 To size - 1)
+    For i = 0 To size - 1
+        wide(i) = room(at + i)
+    Next
+    WideText = wide
 End Function
 
 ' The time in UTC as 20261231T235959Z.

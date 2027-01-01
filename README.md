@@ -1,0 +1,87 @@
+# WFC Contacts
+
+An address book for Windows. It works without a network, and keeps itself the
+same as a CardDAV server when you have one (Nextcloud, Fastmail, Radicale and
+others follow that standard). It is written in VB6 and built with
+[WFC](https://github.com/Thewafflication/wfc).
+
+![The main window, with made-up contacts](docs/images/contacts.png)
+
+Two programs use the same address book:
+
+- `contacts.exe` has windows.
+- `contactctl.exe` works on the command line: `contactctl help` lists what it can do.
+
+## What works
+
+- People, companies and groups, with photos and any number of phones, mail
+  addresses, postal addresses and web pages.
+- Search while you type, in all fields. `muller` finds Müller, and a number is
+  found without its spaces.
+- Import of vCard 2.1, 3.0 and 4.0, export as 3.0 or 4.0. Properties that the
+  program does not know stay as they are.
+- CardDAV accounts: the server is found from an e-mail address, a domain or a
+  web address. Several address books, changes in both directions.
+- When a contact was changed here and on the server, changes to different
+  fields are put together. When they do not fit together you see both versions
+  and choose. The other version is kept in a folder.
+
+[docs/standards.md](docs/standards.md) has the details of each standard.
+
+## What does not work yet
+
+- **Google, Microsoft and others that sign in with OAuth.** Services with an
+  app password, such as iCloud, should work. None was tried.
+- **No real server was tried yet**, only the test server of this project.
+- Synchronization starts when you press the button, not by itself.
+- Importing is slow: 500 contacts took 6 to 10 seconds.
+- The mouse wheel does not move the lists.
+- No printing, no CSV files, no search for duplicates.
+- The password of a proxy cannot be set.
+- It needs 64-bit Windows, and was tried on Windows 11 only.
+
+## Safety
+
+- The connection is always `https`, and the certificate is always checked.
+  There is no switch to turn that off. Plain `http` works only to this PC.
+- Your password goes only to the server you named. When that one sends the
+  program to another server, you are asked first.
+- Windows protects the saved password (DPAPI): only your Windows user on this
+  PC can open it. The contacts themselves are plain files in your profile.
+
+Your contacts are in `%APPDATA%\wfc-contacts`, one vCard file each. Copy that
+folder and you have a backup; the password in it works on this PC only.
+
+## Build
+
+You need WFC 0.9.20 or later on the `PATH`.
+
+```powershell
+git submodule update --init
+./Build.ps1
+```
+
+The programs are in `bin` then. On a PC without the Visual C++ runtime they may
+need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
+
+## Test
+
+```powershell
+./tests/Run-Tests.ps1
+```
+
+It needs Python 3.9 and takes about a minute. It starts a CardDAV server on
+127.0.0.1 and uses made-up contacts only.
+
+## Folders
+
+| Folder | What is in it |
+| --- | --- |
+| `app` | The program with windows |
+| `cli` | The program for the command line |
+| `core` | Cards, address books, accounts |
+| `lib/wfc-dav` | [WFC DAV](lib/wfc-dav/README.md), the library for CardDAV and CalDAV |
+| `docs` | [Design](docs/design.md) and [standards](docs/standards.md) |
+| `tests` | The tests |
+
+GPL 3, see [LICENSE](LICENSE).

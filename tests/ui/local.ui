@@ -1,0 +1,67 @@
+' A start with an empty address book: a contact, a group, search, import.
+wait 500
+screenshot frmMain empty
+click frmMain.cmdNew
+wait 300
+let frmContact.txtFirst text Nora
+let frmContact.txtLast text Example
+get frmContact.txtShown text
+let frmContact.txtOrganization text Example Ltd.
+let frmContact.txtBirthday text 1985-04-12
+click frmContact.cmdAddField
+wait 200
+let frmField.txtValue text +1 555 0100
+let frmField.cboLabel text boat
+click frmField.cmdOk
+wait 200
+click frmContact.cmdAddField
+wait 200
+select frmField.cboKind 2
+let frmField.txtPart(0) text 1 Main St
+let frmField.txtPart(2) text Springfield
+screenshot frmField address
+click frmField.cmdOk
+wait 200
+click frmContact.cmdPhoto
+wait 200
+screenshot frmContact filled
+click frmContact.cmdOk
+wait 300
+get frmMain.lblName caption
+get frmMain.lblOrganization caption
+get frmMain.txtDetails text
+get frmMain.imgPhoto visible
+screenshot frmMain contact
+answer inputbox Friends
+click frmMain.mnuNewGroup
+wait 200
+get frmMain.lblStatus caption
+click frmMain.cmdNew
+wait 200
+let frmContact.txtFirst text Otto
+click frmContact.cmdOk
+wait 200
+' (The group is selected, and Nora is not in it.)
+let frmMain.txtSearch text nora
+wait 200
+get frmMain.lblName caption
+let frmMain.txtSearch text zzz
+wait 200
+get frmMain.lblStatus caption
+let frmMain.txtSearch text otto
+wait 200
+get frmMain.lblName caption
+click frmMain.cmdEdit
+wait 200
+let frmContact.txtNote text Likes tea
+click frmContact.cmdOk
+wait 200
+get frmMain.txtDetails text
+screenshot frmMain group
+answer msgbox 6
+click frmMain.cmdDelete
+wait 200
+let frmMain.txtSearch text 
+wait 200
+get frmMain.lblStatus caption
+click frmMain.mnuExit
