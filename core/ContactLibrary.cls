@@ -59,7 +59,7 @@ Public Function OpenHome(ByVal path As String) As Boolean
         If Right$(name, 1) = "\" Then
             Set book = New ContactBook
             book.Id = Left$(name, Len(name) - 1)
-            If book.Load(PathJoin(home, "books\" & book.Id)) Then allBooks.Add book, book.Id
+            If book.Load(PathJoin(home, "books\" & book.Id)) Then PlaceBook book
         End If
     Next
     If allBooks.Count = 0 Then If CreateBook("Contacts") Is Nothing Then Exit Function
@@ -124,12 +124,25 @@ Public Function FindBook(ByVal name As String) As ContactBook
     Next
 End Function
 
+' The books on this PC come first, then those of each account, by their names.
+Private Sub PlaceBook(ByVal book As ContactBook)
+    Dim i As Long
+    For i = 1 To allBooks.Count
+        If BookKey(allBooks(i)) > BookKey(book) Then allBooks.Add book, book.Id, i: Exit Sub
+    Next
+    allBooks.Add book, book.Id
+End Sub
+
+Private Function BookKey(ByVal book As ContactBook) As String
+    BookKey = book.AccountId & " " & FoldText(book.Name) & " " & book.Id
+End Function
+
 Public Function CreateBook(ByVal name As String) As ContactBook
     Dim book As New ContactBook
     book.Id = NewUuid()
     book.Name = name
     If Not book.Create(PathJoin(home, "books\" & book.Id)) Then Problem = "The address book cannot be written to " & home & ".": Exit Function
-    allBooks.Add book, book.Id
+    PlaceBook book
     Set CreateBook = book
 End Function
 
@@ -396,6 +409,8 @@ Private Function TakeBooks(ByVal account As ContactAccount, ByVal client As WfcD
         known.Versions = one.Versions
         known.ReadOnly = one.ReadOnly
         If Not known.SaveFacts() Then Problem = "The address book cannot be saved in " & home & ".": Exit Function
+        allBooks.Remove known.Id
+        PlaceBook known
     Next
     TakeBooks = True
 End Function

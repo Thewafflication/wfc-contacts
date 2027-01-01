@@ -367,6 +367,11 @@ Private Sub TestSync(ByVal mode As String)
     Check "the same books", book.Name, other.Name
     Set entry = book.Save(AddPhone(Person("Nora", "Neu", book.NewestVersion), "555 1"), Nothing)
     Check "waiting", book.Waiting, 1
+    one.CloseHome
+    Set one = NewLibrary("one" & mode)
+    Check "order of the books", one.Books(1).AccountId & "|" & one.Books(2).Name & "|" & one.Books(3).Name, "|My friends & co|My work & co"
+    Set book = one.Books(2)
+    Set entry = one.Find("nora", book)(1)
     Sync one
     Check "sent " & mode, book.Waiting & entry.Problem, "0"
     Sync two
