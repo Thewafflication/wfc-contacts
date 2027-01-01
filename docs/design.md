@@ -90,11 +90,16 @@ shows under **Open with** for `.vcf`. It never makes itself the standard program
 - The contacts in `%APPDATA%\wfc-contacts` stay, always.
 
 Programs that the released WFC builds need the Visual C++ runtime, which a new
-Windows does not have. A `wfc.exe` that has it linked in makes programs without that
-need, and is for the setup program that you give away:
+Windows does not have. `installer/Build-Wfc.ps1` builds the same version of WFC
+with the runtime linked in, and programs made with that one do not need it.
+
+`lib/wfc-setup` is private. So that GitHub can build the setup program, its
+commits are also on the branch `wfc-setup` of this repository. After a change of
+the pinned commit:
 
 ```powershell
-git clone --recurse-submodules -b 0.9.20 https://github.com/Thewafflication/wfc
-cmake -S wfc -B out -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DWFC_BUILD_TESTS=OFF
-cmake --build out --config Release --target wfc
+git -C lib/wfc-setup push https://github.com/Thewafflication/wfc-contacts HEAD:refs/heads/wfc-setup
 ```
+
+Delete that branch before this repository becomes public, if WFC Setup is still
+private then.

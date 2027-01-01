@@ -1,4 +1,4 @@
-"""Draws contacts.ico, the icon of the main window (app/frmMain.frx) and the pictures of the installer: side*.bmp, corner*.bmp.
+"""Draws contacts.ico, contacts.png (the same, large), the icon of the main window (app/frmMain.frx) and the pictures of the installer: side*.bmp, corner*.bmp.
 
 Needs Pillow. The results are in the repository; run this only to change them.
 """
@@ -8,7 +8,8 @@ import struct
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent
-TOP, BOTTOM = (31, 132, 140), (10, 52, 74)
+BLUE, DARK = (62, 142, 240), (20, 82, 190)     # the tile
+TOP, BOTTOM = (38, 104, 196), (10, 36, 92)      # the side of the setup windows
 
 
 def gradient(w, h, top, bottom):
@@ -19,35 +20,67 @@ def gradient(w, h, top, bottom):
     return column.resize((w, h)).convert('RGBA')
 
 
-def icon(small):
-    """An address book with a person on it; without the tabs' gaps when small."""
-    n = 1024
-    picture = Image.new('RGBA', (n, n))
-    draw = ImageDraw.Draw(picture)
-    for i, color in enumerate(((240, 178, 62), (226, 104, 82), (104, 176, 98))):
-        draw.rounded_rectangle([760, 190 + i * 222, 968, 390 + i * 222], 48, fill=color)
+def icon(size):
+    """A blue tile with a white address card, as Calendar has a red one with a page.
+
+    The three programs share the tile: a square with 1/16 margin (none when small),
+    corners of 22 % and a gradient. The card is drawn on the dots of each size.
+    """
+    k = 16 if size <= 64 else 4
+    n = size * k
+    small = size <= 24
+    edge = 0 if small else round(size / 16) * k
     mask = Image.new('L', (n, n))
-    ImageDraw.Draw(mask).rounded_rectangle([88, 48, 872, 976], 104, fill=255)
-    picture.paste(gradient(n, n, (52, 168, 176), (18, 98, 122)), (0, 0), mask)
-    spine = Image.new('L', (n, n))
-    spine.paste(mask.crop((0, 0, 222 if small else 196, n)), (0, 0))
-    picture.paste((12, 70, 90, 255), (0, 0), spine)
-    draw.ellipse([414, 226, 654, 466], fill='white')
-    body = Image.new('L', (n, n))
-    ImageDraw.Draw(body).ellipse([324, 520, 744, 1000], fill=255)
-    ImageDraw.Draw(body).rectangle([0, 770, n, n], fill=0)
-    picture.paste((255, 255, 255, 255), (0, 0), body)
-    return picture
+    ImageDraw.Draw(mask).rounded_rectangle([edge, edge, n - edge - 1, n - edge - 1], round((n - 2 * edge) * .22), fill=255)
+    picture = Image.new('RGBA', (n, n))
+    picture.paste(gradient(n, n, BLUE, DARK), (0, 0), mask)
+    draw = ImageDraw.Draw(picture)
+    ink = gradient(n, n, BLUE, DARK)
+    holes = Image.new('L', (n, n))
+    hole = ImageDraw.Draw(holes)
+
+    def at(*values):
+        """From 1/32 of the tile to dots, on whole dots of the finished picture."""
+        return [round(v * size / 32) * k for v in values]
+
+    if small:
+        # 16, 20, 24: no more than a card, a person and two lines.
+        u = size / 16
+        def dots(*values):
+            return [round(v * u) * k for v in values]
+        x0, y0, x1, y1 = dots(2, 3, 14, 13)
+        draw.rounded_rectangle([x0, y0, x1 - 1, y1 - 1], round(1.4 * u * k), fill='white')
+        hx0, hy0, hx1, hy1 = dots(4, 5, 7, 8)
+        hole.ellipse([hx0, hy0, hx1 - 1, hy1 - 1], fill=255)
+        bx0, by0, bx1, by1 = dots(3, 9, 8, 11)
+        hole.rounded_rectangle([bx0, by0, bx1 - 1, by1 - 1], round(1.2 * u * k), fill=255, corners=(True, True, False, False))
+        line = max(1, round(u)) * k
+        for y, right in ((6, 13), (9, 12)):
+            lx0, ly0, lx1 = *dots(9, y), dots(right)[0]
+            hole.rectangle([lx0, ly0, lx1 - 1, ly0 + line - 1], fill=255)
+    else:
+        x0, y0, x1, y1 = at(6, 8, 26, 24)
+        draw.rounded_rectangle([x0, y0, x1 - 1, y1 - 1], n * .055, fill='white')
+        q = n / 32
+        hole.ellipse([9.2 * q, 10.9 * q, 13.8 * q, 15.5 * q], fill=255)
+        hole.rounded_rectangle([7.9 * q, 16.5 * q, 15.1 * q, 21.2 * q], 2.6 * q, fill=255, corners=(True, True, False, False))
+        line = max(2, round(size * 1.6 / 32)) * k
+        first, step = at(12, 3.6)
+        for row, right in enumerate((24, 24, 22)):
+            (lx0, lx1), ly0 = at(17, right), first + row * step
+            hole.rounded_rectangle([lx0, ly0, lx1 - 1, ly0 + line - 1], line * .3, fill=255)
+    picture.paste(ink, (0, 0), holes)
+    return picture.resize((size, size), Image.LANCZOS if size > 64 else Image.BOX)
 
 
-LARGE, SMALL = icon(False), icon(True)
+LARGE = icon(1024)
 
 
 def side(scale):
     w, h = round(172 * scale), round(390 * scale)
     picture = gradient(w, h, TOP, BOTTOM)
     layer = Image.new('RGBA', picture.size)
-    ImageDraw.Draw(layer).ellipse([v * scale for v in (4, 50, 168, 214)], fill=(190, 240, 240, 100))
+    ImageDraw.Draw(layer).ellipse([v * scale for v in (4, 50, 168, 214)], fill=(190, 220, 255, 90))
     picture = Image.alpha_composite(picture, layer.filter(ImageFilter.GaussianBlur(26 * scale)))
     # Cards of an index, faint, below the icon.
     k = 4 * scale
@@ -74,7 +107,7 @@ def ico(sizes):
     parts = []
     for s in sizes:
         data = io.BytesIO()
-        (SMALL if s <= 24 else LARGE).resize((s, s), Image.LANCZOS).save(
+        icon(s).save(
             data, 'ICO', sizes=[(s, s)], bitmap_format='png' if s == 256 else 'bmp')
         parts.append((data.getvalue()[6:18], data.getvalue()[22:]))
     at, head, body = 6 + 16 * len(parts), struct.pack('<HHH', 0, 1, len(parts)), b''
@@ -86,10 +119,12 @@ def ico(sizes):
 
 (HERE / 'contacts.ico').write_bytes(ico([16, 20, 24, 32, 40, 48, 64, 256]))
 
+LARGE.resize((512, 512), Image.LANCZOS).save(HERE / 'contacts.png')
+
 
 def plain(size):
     """One image with 24 bits and a mask: Windows reads no other in a form."""
-    picture = (SMALL if size <= 24 else LARGE).resize((size, size), Image.LANCZOS)
+    picture = icon(size)
     rows, mask = b'', b''
     for y in reversed(range(size)):
         dots = [picture.getpixel((x, y)) for x in range(size)]

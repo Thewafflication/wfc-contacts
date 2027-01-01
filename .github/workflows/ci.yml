@@ -1,33 +1,88 @@
-# The tests need WFC: the released one is installed from its package.
+# Builds and tests the package and the setup program for each architecture. What
+# a run leaves are files to look at: this publishes nothing.
 name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  WFC_VERSION: 0.9.22
+
 jobs:
   windows:
-    name: Windows x64
-    runs-on: windows-2022
-    timeout-minutes: 20
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2022 }
+          - { arch: x86, runner: windows-2022 }
+          - { arch: arm64, runner: windows-11-arm }
     steps:
       - uses: actions/checkout@v4
-      # (lib/wfc-setup is private, and only the setup program needs it.)
-      - run: git submodule update --init lib/wfc-dav
-      - name: Get WFC
+      - name: Find the libraries
+        id: libraries
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo Thewafflication/wfc --pattern 'wfc-x64-*.zip' --dir wfc-release
-          Expand-Archive (Get-ChildItem wfc-release/*.zip | Select-Object -First 1) wfc-program
-          $wfc = Get-ChildItem wfc-program -Recurse -Filter wfc.exe | Select-Object -First 1
-          $wfc.DirectoryName >> $env:GITHUB_PATH
+          git submodule update --init lib/wfc-dav
+          "setup=$(git rev-parse HEAD:lib/wfc-setup)" >> $env:GITHUB_OUTPUT
+      # (WFC Setup is private. Its pinned commit is also in this repository, on
+      # the branch wfc-setup, where this workflow can read it.)
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.libraries.outputs.setup }}
+          path: lib/wfc-setup
+      # WFC with the C++ runtime linked in. It is built once for each version.
+      - id: wfc
+        uses: actions/cache/restore@v4
+        with:
+          path: out/wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}/wfc.exe
+          key: wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}-${{ hashFiles('installer/Build-Wfc.ps1') }}
+      - name: Build WFC
+        if: steps.wfc.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./installer/Build-Wfc.ps1 -Version $env:WFC_VERSION -Arch ${{ matrix.arch }}
+      - if: steps.wfc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}/wfc.exe
+          key: ${{ steps.wfc.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}-static
+          path: out/wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}/wfc.exe
+          retention-days: 7
+      - name: Build the package and the setup program
+        shell: pwsh
+        run: ./installer/Build-Installer.ps1 -Arch ${{ matrix.arch }} -Wfc "$PWD/out/wfc-$env:WFC_VERSION-${{ matrix.arch }}/wfc.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wfc-contacts-${{ matrix.arch }}
+          path: |
+            out/package/*.zip
+            out/installer/*.exe
+          if-no-files-found: error
       - name: Test
         shell: pwsh
-        run: ./tests/Run-Tests.ps1
+        run: ./tests/Run-Tests.ps1 -Wfc "$PWD/out/wfc-$env:WFC_VERSION-${{ matrix.arch }}/wfc.exe" -Programs out/package/${{ matrix.arch }}
+      - name: Install, start and remove
+        if: always()
+        shell: pwsh
+        run: ./tests/Test-CleanInstall.ps1 -Setup (Get-Item out/installer/*.exe).FullName -Icon installer/art/contacts.ico -Out out/clean
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.arch }}
+          path: |
+            out/clean/*.png
+            out/clean/*.log
+            out/tests/**/*.png
+          if-no-files-found: warn

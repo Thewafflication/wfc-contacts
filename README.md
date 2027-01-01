@@ -14,7 +14,7 @@ Two programs use the same address book:
 
 ## Install
 
-Run `wfc-contacts-setup-x64-<version>.exe`; [Build](#build) says how to make
+Run `wfc-contacts-setup-<x64, x86 or arm64>-<version>.exe`; [Build](#build) says how to make
 it. It installs for you only, without administrator rights, and puts Contacts
 in the start menu. Run a newer one to update. Windows lists it under **Installed
 apps**, where you can remove it; your contacts stay.
@@ -24,6 +24,9 @@ there, `/novcf` to leave `.vcf` files alone, `/log:<file>`, or `/remove`. The ex
 code is 0 when all went well.
 
 The setup program is not signed, so Windows may warn about it after a download.
+
+`wfc-contacts-<x64, x86 or arm64>-<version>.zip` has the same programs without a
+setup: unpack it anywhere and start `contacts.exe`.
 
 ## What works
 
@@ -52,7 +55,8 @@ The setup program is not signed, so Windows may warn about it after a download.
 - The mouse wheel does not move the lists.
 - No printing, no CSV files, no search for duplicates.
 - The password of a proxy cannot be set.
-- It needs 64-bit Windows 10 or later, and was tried on Windows 11 only.
+- It needs Windows 10 or later, and was not tried on Windows 10 itself. The
+  programs for x86 and ARM64 were tried by the build service only.
 
 ## Safety
 
@@ -78,14 +82,16 @@ git submodule update --init
 The programs are in `bin` then. On a PC without the Visual C++ runtime they may
 need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
 
-The setup program, in `out/installer`:
+To give Contacts away, build it with a WFC that has the runtime linked in. This
+writes the setup program to `out/installer` and the package to `out/package`:
 
 ```powershell
-./installer/Build-Installer.ps1 -Wfc <wfc.exe with the runtime linked in>
+./installer/Build-Wfc.ps1
+./installer/Build-Installer.ps1 -Wfc out/wfc-0.9.22-x64/wfc.exe
 ```
 
-[The design](docs/design.md#setup-program) says how to get such a `wfc.exe`.
-Without `-Wfc` it takes the one on the `PATH`, for trying it on this PC.
+GitHub builds and tests them for x64, x86 and ARM64 with each push to `master`.
+[installer/art/draw.py](installer/art/draw.py) draws the icon.
 
 ## Test
 
