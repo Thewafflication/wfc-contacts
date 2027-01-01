@@ -29,7 +29,7 @@ function Check([string]$Name, $Is, $Should = $true) {
     if ("$Is" -eq "$Should") { $script:good++; "pass  $Name" } else { $script:bad++; "FAIL  $Name`: '$Is', not '$Should'" }
 }
 # How far a picture is from ours of the same size, over all dots on white: 0 to 255.
-function Compare-Icon([IntPtr]$Handle, [string]$Name) {
+function Compare-Icon([IntPtr]$Handle, [string]$Name, [bool]$Arrow) {
     if ($Handle -eq [IntPtr]::Zero) { return 'none' }
     $picture = [Drawing.Icon]::FromHandle($Handle)
     $ours = New-Object Drawing.Icon $Icon, $picture.Width, $picture.Height
@@ -41,6 +41,8 @@ function Compare-Icon([IntPtr]$Handle, [string]$Name) {
     $both[0].Save("$Out\icon-$Name.png")
     $sum = 0
     for ($y = 0; $y -lt $both[0].Height; $y++) { for ($x = 0; $x -lt $both[0].Width; $x++) {
+        # (Windows draws its arrow there on a shortcut.)
+        if ($Arrow -and $y * 2 -ge $both[0].Height -and $x * 2 -lt $both[0].Width) { continue }
         $p = $both[0].GetPixel($x, $y); $q = $both[1].GetPixel($x, $y)
         $sum += [Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B)
     } }
@@ -50,7 +52,7 @@ function Compare-Icon([IntPtr]$Handle, [string]$Name) {
 function Get-ShellIcon([string]$Path, [string]$Name, [uint32]$Small = 0) {
     $info = New-Object Clean.Native+Info
     $null = [Clean.Native]::SHGetFileInfoW($Path, 0, [ref]$info, [Runtime.InteropServices.Marshal]::SizeOf($info), 0x100 -bor $Small)
-    Compare-Icon $info.icon $Name
+    Compare-Icon $info.icon $Name $Path.EndsWith('.lnk')
 }
 function Save-Screen([string]$Name) {
     try {

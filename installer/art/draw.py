@@ -48,15 +48,15 @@ def icon(size):
         u = size / 16
         def dots(*values):
             return [round(v * u) * k for v in values]
-        x0, y0, x1, y1 = dots(2, 3, 14, 13)
+        x0, y0, x1, y1 = dots(1, 3, 15, 13)
         draw.rounded_rectangle([x0, y0, x1 - 1, y1 - 1], round(1.4 * u * k), fill='white')
-        hx0, hy0, hx1, hy1 = dots(4, 5, 7, 8)
+        hx0, hy0, hx1, hy1 = dots(4, 4, 8, 8)
         hole.ellipse([hx0, hy0, hx1 - 1, hy1 - 1], fill=255)
-        bx0, by0, bx1, by1 = dots(3, 9, 8, 11)
+        bx0, by0, bx1, by1 = dots(3, 9, 9, 12)
         hole.rounded_rectangle([bx0, by0, bx1 - 1, by1 - 1], round(1.2 * u * k), fill=255, corners=(True, True, False, False))
         line = max(1, round(u)) * k
-        for y, right in ((6, 13), (9, 12)):
-            lx0, ly0, lx1 = *dots(9, y), dots(right)[0]
+        for y, right in ((6, 14), (9, 13)):
+            lx0, ly0, lx1 = *dots(10, y), dots(right)[0]
             hole.rectangle([lx0, ly0, lx1 - 1, ly0 + line - 1], fill=255)
     else:
         x0, y0, x1, y1 = at(6, 8, 26, 24)
