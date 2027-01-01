@@ -318,6 +318,12 @@ Begin VB.Form frmMain
       Enabled         =   0   'False
       Interval        =   150
    End
+   Begin VB.Timer tmrAuto
+      Enabled         =   0   'False
+      Interval        =   1000
+      Left            =   0
+      Top             =   0
+   End
    Begin MSComDlg.CommonDialog dlgFile
       Left            =   0
       Top             =   0
@@ -391,6 +397,10 @@ Begin VB.Form frmMain
          Caption         =   "&Synchronize"
          Shortcut        =   {F5}
       End
+      Begin VB.Menu mnuAutomatic
+         Caption         =   "Synchronize a&utomatically"
+         Checked         =   -1  'True
+      End
       Begin VB.Menu mnuLine4
          Caption         =   "-"
       End
@@ -430,6 +440,11 @@ Private sideEntries As Collection   ' the ContactEntry of a group, or Nothing
 Private shown As Collection         ' of ContactEntry
 Private busy As Boolean
 Private leaving As Boolean
+Private nextSync As Date            ' when it synchronizes by itself
+Private signInFailed As Boolean     ' not by itself until the user did something
+Private failures As Long            ' one after the other
+Private lastSync As Date
+Private quickTest As Long           ' seconds; the tests cannot wait for minutes
 
 Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     Set library = opened
@@ -437,6 +452,10 @@ Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     ShowSide "all", ""
     If library.Books.Count = 1 And shown.Count = 0 And library.Accounts.Count = 0 Then _
         lblStatus.Caption = "Add an account or import a file to begin. All works without an account too."
+    mnuAutomatic.Checked = library.Setting("automatic") <> "0"
+    quickTest = Val(Environ$("WFC_CONTACTS_TEST_SECONDS"))
+    SyncIn 2
+    tmrAuto.Enabled = True
     If fileName <> "" Then ImportInto fileName
 End Sub
 
@@ -590,9 +609,22 @@ Private Sub ShowList(ByVal entryId As String)
     If selected = -1 And shown.Count > 0 Then selected = 0
     list.Selected = selected
     list.Paint
-    If Not busy Then lblStatus.Caption = shown.Count & IIf(shown.Count = 1, " contact", " contacts") & Unsent()
+    If Not busy Then lblStatus.Caption = shown.Count & IIf(shown.Count = 1, " contact", " contacts") & LastTime() & Unsent()
     ShowContact
 End Sub
+
+Private Function LastTime() As String
+    If lastSync > 0 Then LastTime = "  -  synchronized at " & Format$(lastSync, "hh:nn")
+End Function
+
+' False when the synchronization has deleted a contact while a window was open.
+Private Function StillThere(ByVal book As ContactBook, ByVal entry As ContactEntry) As Boolean
+    StillThere = Not book.EntryOf(entry.Item.Id) Is Nothing
+    If StillThere Then StillThere = Not entry.Item.Deleted
+    If StillThere Then Exit Function
+    MsgBox entry.Name & " was deleted on the server meanwhile.", vbInformation
+    ShowSideAgain ""
+End Function
 
 Private Function Unsent() As String
     Dim book As ContactBook, count As Long
@@ -711,6 +743,7 @@ Private Sub cmdNew_Click()
     card.CreateNew book.NewestVersion
     If Not frmContact.Edit(card, "New contact in " & book.Name) Then Exit Sub
     Set entry = book.Save(card, Nothing)
+    If Not group Is Nothing Then If Not StillThere(book, group) Then Set group = Nothing
     If Not group Is Nothing Then
         Set groupCard = book.Card(group)
         groupCard.AddMember entry.Uid
@@ -746,6 +779,8 @@ Private Sub cmdEdit_Click()
 End Sub
 
 Private Sub AfterSave(ByVal book As ContactBook)
+    ' (Not at once: one change is often followed by another.)
+    If book.AccountId <> "" Then SyncIn 20
     If book.TakeSaveFailure() Then MsgBox "The contact could not be written to the disk. Look whether there is room in" & vbCrLf & library.Folder, vbCritical
 End Sub
 
@@ -755,6 +790,7 @@ Private Sub cmdDelete_Click()
     If entry Is Nothing Then Exit Sub
     Set book = library.BookOf(entry.BookId)
     If MsgBox("Delete " & entry.Name & "?" & IIf(book.AccountId = "", "", vbCrLf & "The next synchronization deletes it on the server too."), vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+    If Not StillThere(book, entry) Then Exit Sub
     at = list.Selected
     book.Delete entry
     AfterSave book
@@ -772,6 +808,7 @@ Private Sub cmdResolve_Click()
     Set book = library.BookOf(entry.BookId)
     choice = frmConflict.Ask(book.Card(entry), book.ConflictCard(entry))
     If choice = "" Then Exit Sub
+    If Not StillThere(book, entry) Then Exit Sub
     If Not book.Resolve(entry, choice) Then MsgBox "That did not work. Both versions are still there.", vbExclamation
     AfterSave book
     ShowSideAgain entry.Item.Id
@@ -788,6 +825,7 @@ Private Sub mnuMove_Click()
     If names.Count = 0 Then MsgBox "There is no other address book that can be written.", vbInformation: Exit Sub
     n = frmChoose.Ask("Move " & entry.Name & " to:", names)
     If n = 0 Then Exit Sub
+    If Not StillThere(source, entry) Then Exit Sub
     Set entry = library.PutInto(entry, books(n), False)
     AfterSave books(n)
     AfterSave source
@@ -813,6 +851,7 @@ Private Sub mnuAddToGroup_Click()
     If names.Count = 0 Then MsgBox "The address book " & book.Name & " has no group yet. Make one with Group, New group.", vbInformation: Exit Sub
     n = frmChoose.Ask("Add " & entry.Name & " to:", names)
     If n = 0 Then Exit Sub
+    If Not StillThere(book, groups(n)) Then Exit Sub
     Set card = book.Card(groups(n))
     card.AddMember entry.Uid
     book.Save card, groups(n)
@@ -848,27 +887,32 @@ Private Sub mnuNewGroup_Click()
 End Sub
 
 Private Sub mnuRenameGroup_Click()
-    Dim name As String, card As ContactCard
-    If CurrentGroup Is Nothing Then Exit Sub
-    If CurrentBook.ReadOnly Then MsgBox "This address book can only be read.", vbExclamation: Exit Sub
-    name = Trim$(InputBox("New name of the group:", "Rename", CurrentGroup.Name))
+    Dim name As String, card As ContactCard, group As ContactEntry, book As ContactBook
+    Set group = CurrentGroup
+    If group Is Nothing Then Exit Sub
+    Set book = CurrentBook
+    If book.ReadOnly Then MsgBox "This address book can only be read.", vbExclamation: Exit Sub
+    name = Trim$(InputBox("New name of the group:", "Rename", group.Name))
     If name = "" Then Exit Sub
-    Set card = CurrentBook.Card(CurrentGroup)
+    If Not StillThere(book, group) Then Exit Sub
+    Set card = book.Card(group)
     If name = card.DisplayName Then Exit Sub
     card.DisplayName = name
     If card.Version = "3.0" Then card.NamePart(0) = name
-    CurrentBook.Save card, CurrentGroup
-    AfterSave CurrentBook
+    book.Save card, group
+    AfterSave book
     ShowSideAgain ""
 End Sub
 
 Private Sub mnuDeleteGroup_Click()
-    Dim book As ContactBook
-    If CurrentGroup Is Nothing Then Exit Sub
+    Dim book As ContactBook, group As ContactEntry
+    Set group = CurrentGroup
+    If group Is Nothing Then Exit Sub
     Set book = CurrentBook
     If book.ReadOnly Then MsgBox "This address book can only be read.", vbExclamation: Exit Sub
-    If MsgBox("Delete the group " & CurrentGroup.Name & "? Its contacts stay.", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
-    book.Delete CurrentGroup
+    If MsgBox("Delete the group " & group.Name & "? Its contacts stay.", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+    If Not StillThere(book, group) Then Exit Sub
+    book.Delete group
     AfterSave book
     ShowSide "book", book.Id
 End Sub
@@ -890,6 +934,7 @@ Private Sub ImportInto(ByVal name As String)
     lblStatus.Refresh
     good = library.ImportFile(name, book, problems, a, b, c)
     Screen.MousePointer = vbDefault
+    AfterSave book
     ShowSide "book", book.Id
     text = a & " new, " & b & " changed, " & c & " already there, in " & book.Name & "."
     If Not good Then text = library.Problem & vbCrLf & text
@@ -945,7 +990,7 @@ Private Sub mnuAddAccount_Click()
     If busy Then Exit Sub
     If Not frmAccount.AddTo(library) Then ShowSideAgain "": Exit Sub
     ShowSide "all", ""
-    Synchronize
+    Synchronize False
 End Sub
 
 Private Function ChooseAccount(ByVal question As String) As ContactAccount
@@ -963,7 +1008,7 @@ Private Sub mnuPassword_Click()
     If busy Then Exit Sub
     Set account = ChooseAccount("New password for:")
     If account Is Nothing Then Exit Sub
-    If frmAccount.ChangePassword(library, account) Then Synchronize
+    If frmAccount.ChangePassword(library, account) Then Synchronize False
 End Sub
 
 Private Sub mnuRemoveAccount_Click()
@@ -981,13 +1026,38 @@ Private Sub mnuRemoveAccount_Click()
 End Sub
 
 Private Sub cmdSync_Click()
-    If library.Accounts.Count = 0 Then mnuAddAccount_Click Else Synchronize
+    If library.Accounts.Count = 0 Then mnuAddAccount_Click Else Synchronize False
 End Sub
 
-Private Sub Synchronize()
+' ----- By itself: after the start, every 15 minutes, and after a change
+
+Private Sub mnuAutomatic_Click()
+    mnuAutomatic.Checked = Not mnuAutomatic.Checked
+    library.Setting("automatic") = IIf(mnuAutomatic.Checked, "1", "0")
+    If mnuAutomatic.Checked Then SyncIn 2
+End Sub
+
+Private Sub SyncIn(ByVal seconds As Long)
+    If quickTest > 0 And seconds > quickTest Then seconds = quickTest
+    nextSync = DateAdd("s", seconds, Now)
+End Sub
+
+Private Sub tmrAuto_Timer()
+    If busy Or leaving Or signInFailed Or Not mnuAutomatic.Checked Then Exit Sub
+    If library.Accounts.Count = 0 Or Now < nextSync Then Exit Sub
+    ' (Somebody edits a contact: later.)
+    If Forms.Count > 1 Then Exit Sub
+    Synchronize True
+End Sub
+
+' `quiet`: nobody asked for it, so nothing may come in the way of the user.
+Private Sub Synchronize(ByVal quiet As Boolean)
     Dim account As ContactAccount, all As New Collection, report As String, problems As String, text As String, badSignIn As ContactAccount
-    Dim selected As String
+    Dim selected As String, changes As Long, count As Long
     If busy Then Exit Sub
+    count = library.Books.Count
+    signInFailed = False
+    SyncIn 900
     SetBusy True
     For Each account In library.Accounts
         all.Add account
@@ -999,16 +1069,34 @@ Private Sub Synchronize()
             If library.BadSignIn And badSignIn Is Nothing Then Set badSignIn = account
         End If
         text = text & report
+        changes = changes + library.CountChanges
     Next
     SetBusy False
     If leaving Then Unload Me: Exit Sub
+    signInFailed = Not badSignIn Is Nothing
+    If problems = "" Then
+        failures = 0
+        lastSync = Now
+    Else
+        ' Without a network: soon again, then less often.
+        failures = failures + 1
+        SyncIn Choose(IIf(failures > 3, 3, failures), 120, 300, 900)
+    End If
     If Not Current Is Nothing Then selected = Current.Item.Id
-    ShowSideAgain selected
+    If changes > 0 Or library.Books.Count <> count Or Not quiet Then
+        ShowSideAgain selected
+    Else
+        lblStatus.Caption = shown.Count & IIf(shown.Count = 1, " contact", " contacts") & LastTime() & Unsent()
+    End If
+    If quiet Then
+        If problems <> "" Then lblStatus.Caption = "Not synchronized: " & Replace(problems, vbCrLf, "   ")
+        Exit Sub
+    End If
     text = Replace(text, vbCrLf, "   ")
     lblStatus.Caption = Trim$(text)
     If problems <> "" Then
         MsgBox problems, vbExclamation, "Synchronize"
-        If Not badSignIn Is Nothing Then If frmAccount.ChangePassword(library, badSignIn) Then Synchronize
+        If Not badSignIn Is Nothing Then If frmAccount.ChangePassword(library, badSignIn) Then Synchronize False
     End If
 End Sub
 

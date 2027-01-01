@@ -22,6 +22,8 @@ Two programs use the same address book:
   program does not know stay as they are.
 - CardDAV accounts: the server is found from an e-mail address, a domain or a
   web address. Several address books, changes in both directions.
+- It synchronizes by itself: after the start, every 15 minutes, and 20 seconds
+  after a change. **Account**, **Synchronize automatically** turns that off.
 - When a contact was changed here and on the server, changes to different
   fields are put together. When they do not fit together you see both versions
   and choose. The other version is kept in a folder.
@@ -33,7 +35,6 @@ Two programs use the same address book:
 - **Google, Microsoft and others that sign in with OAuth.** Services with an
   app password, such as iCloud, should work. None was tried.
 - The only real server it was tried with is Radicale 3.9.4, on the same PC.
-- Synchronization starts when you press the button, not by itself.
 - Importing is slow: 500 contacts took 6 to 10 seconds.
 - The mouse wheel does not move the lists.
 - No printing, no CSV files, no search for duplicates.

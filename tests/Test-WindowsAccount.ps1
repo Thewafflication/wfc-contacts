@@ -7,6 +7,10 @@ $null = New-Item -ItemType Directory -Force $Work
 $address = $Server
 if (-not $Password) { $Password = 'digest7'; $address = "${Server}digest/" }
 
+# (Test-Automatic does the other.)
+$null = New-Item -ItemType Directory -Force "$Work\home"
+[IO.File]::WriteAllText("$Work\home\settings.txt", "automatic=0`n")
+
 function Invoke-Windows([string]$Name) {
     $script = (Get-Content "$Root/tests/ui/$Name.ui").Replace('@SERVER@', $address).Replace('@PASSWORD@', $password).Replace('@USER@', $User)
     $run = Invoke-Ui -Program "$Programs\contacts.exe" -Script $script -Folder "$Work\$Name" -Seconds 120 -Environment @{ WFC_CONTACTS_HOME = "$Work\home" }

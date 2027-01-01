@@ -1,0 +1,17 @@
+' Nobody presses Synchronize here.
+waitfor frmMain.lblName caption Zoe Elsewhere
+get frmMain.lblName caption
+click frmMain.cmdNew
+wait 200
+let frmContact.txtFirst text Ida
+let frmContact.txtLast text Here
+' (While one edits it waits.)
+wait 5000
+get frmContact.txtFirst text
+click frmContact.cmdOk
+wait 200
+get frmMain.lblStatus caption
+wait 8000
+get frmMain.lblStatus caption
+screenshot frmMain automatic
+click frmMain.mnuExit

@@ -58,7 +58,7 @@ try {
     $address = "http://127.0.0.1:$(((Get-Content "$work\ports") -split ' ')[0])/"
 
     # Each has a folder and a part of the server of its own, so they run at once.
-    $jobs = foreach ($name in 'Core', 'CommandLine', 'Windows', 'WindowsAccount') {
+    $jobs = foreach ($name in 'Core', 'CommandLine', 'Windows', 'WindowsAccount', 'Automatic') {
         Start-ThreadJob -Name $name -ArgumentList $name, $root, $work, $address, $Wfc -ScriptBlock {
             param($name, $root, $work, $address, $wfc)
             & "$root/tests/Test-$name.ps1" -Root $root -Work "$work\$name" -Server $address -Wfc $wfc -Programs "$work\bin"

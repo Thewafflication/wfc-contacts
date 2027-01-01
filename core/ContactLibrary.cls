@@ -11,12 +11,14 @@ Public Problem As String
 Public AskForHost As String     ' after AddAccount: ask the user, then call it
                                 ' again with this host in `hosts`
 Public BadSignIn As Boolean
+Public CountChanges As Long     ' what the last SyncAccount did, here and there
 Public Lively As Boolean        ' the program has windows that must stay alive
 
 Private home As String
 Private allBooks As Collection
 Private allAccounts As Collection
 Private lockHandle As Long
+Private settings As Collection      ' "name=value" by name
 Private running As WfcDavSync
 Private working As WfcDavClient     ' what Cancel stops
 Private stopped As Boolean
@@ -24,6 +26,7 @@ Private stopped As Boolean
 Private Sub Class_Initialize()
     Set allBooks = New Collection
     Set allAccounts = New Collection
+    Set settings = New Collection
 End Sub
 
 ' The folder that is used when none is given.
@@ -44,6 +47,7 @@ Public Function OpenHome(ByVal path As String) As Boolean
         Problem = "The address book is open in another program (" & home & ")."
         Exit Function
     End If
+    LoadSettings
     For Each name In FolderNames(PathJoin(home, "accounts"))
         If Right$(name, 4) = ".txt" Then
             Set account = New ContactAccount
@@ -69,6 +73,36 @@ End Sub
 
 Public Property Get Folder() As String
     Folder = home
+End Property
+
+' ----- Settings: a line name=value for each in settings.txt
+
+Private Sub LoadSettings()
+    Dim one As Variant
+    On Error Resume Next
+    For Each one In Split(Replace(ReadFileText(PathJoin(home, "settings.txt")), vbCr, ""), vbLf)
+        If InStr(one, "=") > 1 Then settings.Add CStr(one), Left$(one, InStr(one, "=") - 1)
+    Next
+End Sub
+
+' "" when it was never set.
+Public Property Get Setting(ByVal name As String) As String
+    Dim one As String
+    On Error Resume Next
+    one = settings(name)
+    Setting = Mid$(one, Len(name) + 2)
+End Property
+
+Public Property Let Setting(ByVal name As String, ByVal value As String)
+    Dim one As Variant, text As String
+    On Error Resume Next
+    settings.Remove name
+    On Error GoTo 0
+    settings.Add name & "=" & value, name
+    For Each one In settings
+        text = text & one & vbLf
+    Next
+    WriteFileText PathJoin(home, "settings.txt"), text
 End Property
 
 ' ----- Books
@@ -383,6 +417,7 @@ Public Function SyncAccount(ByVal account As ContactAccount, report As String) A
     BadSignIn = False
     stopped = False
     report = ""
+    CountChanges = 0
     If Not account.HasPassword Then
         Problem = "The password of " & account.Name & " cannot be opened by this Windows user. Type it again."
         BadSignIn = True
@@ -417,6 +452,7 @@ Public Function SyncAccount(ByVal account As ContactAccount, report As String) A
             good = False
         End If
         Set running = Nothing
+        CountChanges = CountChanges + sync.CountAdded + sync.CountUpdated + sync.CountGone + sync.CountSent + sync.CountRemoved + sync.CountRefused
         If book.TakeSaveFailure() Then Problem = "Not everything could be saved in " & home & ".": good = False
         book.SaveFacts
         report = report & book.Name & ": " & Summary(sync) & vbCrLf

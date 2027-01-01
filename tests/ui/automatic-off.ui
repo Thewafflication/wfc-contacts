@@ -1,0 +1,7 @@
+' What is wrong shows below, and no window comes in the way.
+wait 7000
+get frmMain.lblStatus caption
+get frmMain.lblName caption
+click frmMain.mnuAutomatic
+get frmMain.mnuAutomatic checked
+click frmMain.mnuExit

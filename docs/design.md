@@ -62,6 +62,14 @@ Groups are cards of their own: `KIND:group` with `MEMBER` in 4.0, and
 
 ## Synchronization and conflicts
 
+`contacts.exe` synchronizes after the start, every 15 minutes and 20 seconds
+after the last change, but never while a contact is being edited. What goes
+wrong then shows in the line below the list, never in a window: nobody asked.
+Without a network it tries again after 2, 5 and then 15 minutes. After a
+refused password it waits for the user, because some servers lock an account
+after several wrong ones. A change that was not sent before the program ends
+goes at the next start.
+
 The rules are in the [design of WFC DAV](../lib/wfc-dav/docs/design.md#synchronization).
 A conflict shows as a mark on the contact. The user sees both versions side by
 side and takes the server's, their own, or both as two contacts. Until then
