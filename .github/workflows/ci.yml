@@ -74,7 +74,7 @@ jobs:
         shell: pwsh
         run: ./tests/Run-Tests.ps1 -Wfc "$PWD/out/wfc-$env:WFC_VERSION-${{ matrix.arch }}/wfc.exe" -Programs out/package/${{ matrix.arch }}
       - name: Install, start and remove
-        if: always()
+        if: hashFiles('out/installer/*.exe') != ''
         shell: pwsh
         run: ./tests/Test-CleanInstall.ps1 -Setup (Get-Item out/installer/*.exe).FullName -Icon installer/art/contacts.ico -Out out/clean
       - if: always()
