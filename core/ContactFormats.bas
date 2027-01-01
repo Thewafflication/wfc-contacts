@@ -175,6 +175,7 @@ Private Sub ToNew(ByVal card As WfcDavComponent, ByVal one As WfcDavLine)
         Case "BDAY", "ANNIVERSARY", "REV"
             text = one.Value
             If text Like "####-##-##*" Then text = Left$(text, 4) & Mid$(text, 6, 2) & Mid$(text, 9)
+            If text Like "--##-##" Then text = Left$(text, 4) & Right$(text, 2)
             If InStr(text, "T") > 0 Then
                 text = Left$(text, InStr(text, "T")) & Replace(Mid$(text, InStr(text, "T") + 1), ":", "")
                 If InStr(text, ".") > 0 Then text = Left$(text, InStr(text, ".") - 1) & IIf(Right$(text, 1) = "Z", "Z", "")

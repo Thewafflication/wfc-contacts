@@ -32,7 +32,7 @@ Two programs use the same address book:
 
 - **Google, Microsoft and others that sign in with OAuth.** Services with an
   app password, such as iCloud, should work. None was tried.
-- **No real server was tried yet**, only the test server of this project.
+- The only real server it was tried with is Radicale 3.9.4, on the same PC.
 - Synchronization starts when you press the button, not by itself.
 - Importing is slow: 500 contacts took 6 to 10 seconds.
 - The mouse wheel does not move the lists.
@@ -71,7 +71,8 @@ need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc
 ```
 
 It needs Python 3.9 and takes about a minute. It starts a CardDAV server on
-127.0.0.1 and uses made-up contacts only.
+127.0.0.1 and uses made-up contacts only. `-Real <address> -User -Password`
+runs the programs against another server, for example Radicale.
 
 ## Folders
 

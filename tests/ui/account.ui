@@ -3,7 +3,7 @@ wait 500
 click frmMain.mnuAddAccount
 wait 200
 let frmAccount.txtAddress text @SERVER@
-let frmAccount.txtUser text eva
+let frmAccount.txtUser text @USER@
 let frmAccount.txtPassword text wrong
 click frmAccount.cmdOk
 wait 300

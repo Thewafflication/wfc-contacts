@@ -16,6 +16,7 @@ Sub Main()
     TestLegacy
     TestConvert
     TestPhoto
+    TestDayWithoutYear
     TestGroup
     TestDates
     TestMalformed
@@ -124,6 +125,14 @@ Private Sub TestConvert()
     Check "group to 3.0", card.Kind & card.Members().Count & (InStr(card.Format(), "X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:1") > 0), "group1True"
     ConvertCard card.Component, "4.0"
     Check "group back", card.Kind & card.Members()(1), "group11111111-2222-3333-4444-555555555555"
+End Sub
+
+Private Sub TestDayWithoutYear()
+    Dim card As ContactCard
+    Set card = CardOf("FN:A/nN:A;;;;/nBDAY:--0412")
+    ConvertCard card.Component, "3.0"
+    ConvertCard card.Component, "4.0"
+    Check "birthday without a year", card.Text("BDAY"), "--0412"
 End Sub
 
 Private Sub TestPhoto()

@@ -1,18 +1,20 @@
 # The windows with an account, and contactctl as the other PC.
-param($Root, $Work, $Server, $Wfc, $Programs)
+param($Root, $Work, $Server, $Wfc, $Programs, $User = 'eva', $Password = '')
 . "$Root/tests/Checks.ps1"
 . "$Root/tests/TestTools.ps1"
 $null = New-Item -ItemType Directory -Force $Work
-$password = 'digest7'; $address = "${Server}digest/"
+# (Without a password it is the test server, and its part that wants Digest.)
+$address = $Server
+if (-not $Password) { $Password = 'digest7'; $address = "${Server}digest/" }
 
 function Invoke-Windows([string]$Name) {
-    $script = (Get-Content "$Root/tests/ui/$Name.ui").Replace('@SERVER@', $address).Replace('@PASSWORD@', $password)
+    $script = (Get-Content "$Root/tests/ui/$Name.ui").Replace('@SERVER@', $address).Replace('@PASSWORD@', $password).Replace('@USER@', $User)
     $run = Invoke-Ui -Program "$Programs\contacts.exe" -Script $script -Folder "$Work\$Name" -Seconds 120 -Environment @{ WFC_CONTACTS_HOME = "$Work\home" }
     Check "$Name, exit code" $run.Code 0
     $script:text = $run.Text
 }
 
-$null = Invoke-Contacts "$Work\other" ('add-account', $address, '--user', 'eva') $password
+$null = Invoke-Contacts "$Work\other" ('add-account', $address, '--user', $User) $password
 Invoke-Windows 'account'
 CheckHas 'wrong password' $text 'lblProblem.caption = The server does not accept the user or the password'
 CheckHas 'waits' $text '1 change to synchronize'

@@ -8,9 +8,24 @@ Python 3.9 or later and openssl (it comes with Git) must be there. The windows
 open on a desktop of their own, so nothing shows while the tests run. Pictures
 of them are in out/tests/<name>/shots afterwards. All data are made up.
 
+-Real runs the programs against another server instead, for example Radicale on
+this PC. The user should have no address book there yet.
+
+.EXAMPLE
+./tests/Run-Tests.ps1
+
+.EXAMPLE
+./tests/Run-Tests.ps1 -Real http://127.0.0.1:5232/ -User eva -Password example
+
 #>
 [CmdletBinding()]
-param([string]$Wfc = 'wfc', [string]$Python = 'python')
+param(
+    [string]$Wfc = 'wfc',
+    [string]$Python = 'python',
+    [string]$Real = '',
+    [string]$User = 'eva',
+    [string]$Password = 'example'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -20,6 +35,19 @@ $null = New-Item -ItemType Directory -Force $work
 $work = (Resolve-Path $work).Path
 
 & "$root/Build.ps1" -Wfc $Wfc -Output "$work/bin"
+
+if ($Real) {
+    $more = @{ Root = $root; Server = $Real; Wfc = $Wfc; Programs = "$work\bin"; User = $User; Password = $Password }
+    $failed = 0
+    # (One after the other: they use the same address book.)
+    foreach ($name in 'WindowsAccount', 'Real') {
+        $lines = @(& "$root/tests/Test-$name.ps1" @more -Work "$work\$name" | ForEach-Object { "$_" })
+        $good = $lines[-1] -match '^[1-9]\d* passed, 0 failed'
+        if (-not $good) { $failed++ }
+        "$(if ($good) { 'pass' } else { 'FAIL' })  $name  $(if ($good) { $lines[-1] } else { "`n" + ($lines -join "`n") })"
+    }
+    exit $failed
+}
 
 $openssl = Split-Path (Get-Command git).Source | Split-Path | Join-Path -ChildPath 'usr/bin'
 if (-not (Get-Command openssl -ErrorAction SilentlyContinue)) { $env:PATH += ";$openssl" }

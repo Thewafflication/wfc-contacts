@@ -20,7 +20,9 @@ December 2026.
 | RFC 7617, 7616 | Basic and Digest sign-in | yes; no OAuth |
 
 "Kept" means: a property stays in the card, character for character, through
-import, editing, synchronization and export.
+import, editing, synchronization and export. A server may still change it:
+Radicale 3.9.4 puts a `\` before `;` and `,` in properties it does not know, and
+writes names in capitals.
 
 ## What the editor shows
 
