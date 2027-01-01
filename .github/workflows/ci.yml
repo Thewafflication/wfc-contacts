@@ -28,18 +28,8 @@ jobs:
           - { arch: arm64, runner: windows-11-arm }
     steps:
       - uses: actions/checkout@v4
-      - name: Find the libraries
-        id: libraries
-        shell: pwsh
-        run: |
-          git submodule update --init lib/wfc-dav
-          "setup=$(git rev-parse HEAD:lib/wfc-setup)" >> $env:GITHUB_OUTPUT
-      # (WFC Setup is private. Its pinned commit is also in this repository, on
-      # the branch wfc-setup, where this workflow can read it.)
-      - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.libraries.outputs.setup }}
-          path: lib/wfc-setup
+          submodules: true
       # WFC with the C++ runtime linked in. It is built once for each version.
       - id: wfc
         uses: actions/cache/restore@v4

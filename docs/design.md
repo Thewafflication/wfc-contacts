@@ -92,14 +92,3 @@ shows under **Open with** for `.vcf`. It never makes itself the standard program
 Programs that the released WFC builds need the Visual C++ runtime, which a new
 Windows does not have. `installer/Build-Wfc.ps1` builds the same version of WFC
 with the runtime linked in, and programs made with that one do not need it.
-
-`lib/wfc-setup` is private. So that GitHub can build the setup program, its
-commits are also on the branch `wfc-setup` of this repository. After a change of
-the pinned commit:
-
-```powershell
-git -C lib/wfc-setup push https://github.com/Thewafflication/wfc-contacts HEAD:refs/heads/wfc-setup
-```
-
-Delete that branch before this repository becomes public, if WFC Setup is still
-private then.
