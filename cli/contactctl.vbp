@@ -34,5 +34,5 @@ Startup="Sub Main"
 Name="ContactCtl"
 Title="contactctl"
 MajorVer=0
-MinorVer=2
-RevisionVer=1
+MinorVer=3
+RevisionVer=0

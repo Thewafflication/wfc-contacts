@@ -14,14 +14,19 @@ A calendar program would take `lib/wfc-dav` and nothing of this repository.
 
 ## Storage
 
-Each contact is a vCard file, and the address book is a folder:
+Each contact is a vCard file that everybody can see, in the Contacts folder of
+Windows, and a copy of it in the folder of the program:
 
 ```
+<Contacts>\<address book>\          FOLDERID_Contacts, wherever it was moved
+  Mary Smith.vcf                    the contacts
+  desktop.ini, folder.ico           how Explorer shows it; hidden
 %APPDATA%\wfc-contacts\             or what WFC_CONTACTS_HOME names
   accounts\<id>.txt                 server, user, protected password
   books\<id>\book.txt               name, account, address, sync token
   books\<id>\journal.txt            what is known of each card (see below)
-  books\<id>\cards\<id>.vcf         the cards
+  books\<id>\files.txt              the folder in Contacts, and the file of each card
+  books\<id>\cards\<id>.vcf         the cards as the program knows them
   books\<id>\base\<id>.vcf          the server's version of a card changed here
   books\<id>\conflicts\<id>.vcf     our version where the server's won
   books\<id>\removed\<id>.vcf       what was deleted, here or on the server
@@ -46,6 +51,55 @@ The order of writing makes a crash harmless:
 - A file is written beside the old one and then put in its place.
 
 Only one program has the address book open at a time (`lock`).
+
+With `WFC_CONTACTS_HOME` or `--home` the files are in `Contacts` inside that
+folder, so all stays in one place. `WFC_CONTACTS_FOLDER` names another place for
+the files alone.
+
+## The Contacts folder
+
+`ContactFolder` compares the files with the copies in `cards`. It does so at the
+start, before each synchronization, and every 3 seconds while no other window of
+the program is open. `files.txt` has for each card the name of its file, and the
+time and size that it had. Only a file with another time or size is read.
+
+The copies are why a change, a deletion and a missing disk can be told apart, and
+why nothing is lost with the folder. They are what 0.2 had, in the same place. So
+the move from 0.2 deletes nothing and there is nothing to clean up, and 0.2 can
+still open the data.
+
+| In the folder | What happens |
+| --- | --- |
+| A new file | A new contact. Without a UID it gets one, which is written into the file. vCard 2.1 becomes 4.0; the old file goes to `removed` |
+| A file with another text | The contact changes, as if edited in the program; the base for a merge is kept |
+| Another name | The UID says that it is the same contact. The user's name stays from then on |
+| A second file with the same UID | Nothing while it says the same. Otherwise a contact of its own, with a new UID |
+| Several cards in a file | Each new one becomes a contact with its own file. The file stays |
+| No whole card (`END:VCARD` is missing) | Waits. The contact stays as it was |
+| A file is gone | The contact is deleted, when the file is still gone at the next look. Some programs save by deleting first |
+| 10 files or more are gone, or 2 or more that are at least half | Nothing until the user decides: write again, or delete |
+| The folder is gone | Nothing until the user decides. It is never made again by itself, and never an empty address book |
+| The folder has another name | It is found by the Id of the address book in its `desktop.ini` |
+| A change in an address book that can only be read | The file is written again, the other text goes to `removed` |
+
+When the contact and its file were both changed before they could be compared,
+both versions are kept, as a conflict.
+
+A file name is the name of the contact. Letters that Windows refuses become `_`,
+names of devices get one in front, it has at most 100 letters, and the second of
+a name gets ` (2)`.
+
+Files are written as all others, and read again: only what came back the same is
+noted in `files.txt`. So the move from 0.2 is nothing special. It is a folder
+without files yet, and when it stops halfway the next start goes on: files that
+are there already are known by their UID.
+
+When `books` is empty but Contacts has folders with an Id in `desktop.ini`, they
+become address books on this PC.
+
+`desktop.ini` names `folder.ico` beside it, so the icon stays when the program
+is moved or removed. The `desktop.ini` of the Contacts folder itself is Windows'.
+Photos as pictures of the files would need an extension for Explorer.
 
 ## Cards
 
@@ -87,7 +141,7 @@ shows under **Open with** for `.vcf`. It never makes itself the standard program
 - It keeps a copy of itself as `setup.exe` for the removal. The removal deletes
   the files it has written, by name, and the folder only if it is empty then. A
   hidden `cmd.exe` deletes `setup.exe` after it has ended.
-- The contacts in `%APPDATA%\wfc-contacts` stay, always.
+- The Contacts folder and `%APPDATA%\wfc-contacts` stay, always.
 
 Programs that the released WFC builds need the Visual C++ runtime, which a new
 Windows does not have. `installer/Build-Wfc.ps1` builds the same version of WFC

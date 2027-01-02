@@ -126,7 +126,7 @@ Public Function OwnerOf(ByVal path As String) As String
     If at > 0 Then OwnerOf = Trim$(Replace(Split(Mid$(text, at + 13) & vbLf, vbLf)(0), vbCr, ""))
 End Function
 
-Public Sub Rest(ByVal milliseconds As Long)
+Public Sub WaitShortly(ByVal milliseconds As Long)
     Sleep milliseconds
 End Sub
 

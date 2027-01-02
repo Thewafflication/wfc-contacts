@@ -49,7 +49,7 @@ Private Function RootFor(ByVal path As String) As String
 End Function
 
 Public Function OpenHome(ByVal path As String) As Boolean
-    Dim name As Variant, book As ContactBook, account As ContactAccount
+    Dim name As Variant, book As ContactBook, account As ContactAccount, again As Boolean
     home = path
     If Not MakeFolder(PathJoin(home, "books")) Or Not MakeFolder(PathJoin(home, "accounts")) Then
         Problem = "The folder " & home & " cannot be made."
@@ -81,8 +81,12 @@ Public Function OpenHome(ByVal path As String) As Boolean
     LookAtFiles
     For Each book In allBooks
         ' (Gone for a moment only, or deleted?)
-        If book.Files.Waiting Then Rest 900: LookAtFiles: Exit For
+        If book.Files.Waiting Then again = True
     Next
+    If again Then
+        WaitShortly 900
+        LookAtFiles
+    End If
     OpenHome = True
 End Function
 

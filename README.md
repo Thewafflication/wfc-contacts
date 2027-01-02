@@ -79,8 +79,25 @@ Later, `wpm update` and `wpm upgrade wfc-contacts`. To remove it:
 - Windows protects the saved password (DPAPI): only your Windows user on this
   PC can open it. The contacts themselves are plain files in your profile.
 
-Your contacts are in `%APPDATA%\wfc-contacts`, one vCard file each. Copy that
-folder and you have a backup; the password in it works on this PC only.
+## Your contacts are files
+
+Each contact is a vCard file in your Windows Contacts folder, usually
+`C:\Users\<you>\Contacts\<address book>\Mary Smith.vcf`. You can add, edit,
+rename, copy and delete them in Explorer; Contacts takes it over within seconds,
+or at its next start, and sends it to the server of that address book.
+
+- **Other programs can see this folder**, and so can backup and sync programs,
+  such as OneDrive when it is set to copy it.
+- When many files or the whole folder are gone, Contacts asks first. It
+  deletes nothing here or on the server until you say so.
+- Files that are not whole yet wait. A file with several cards stays as it is,
+  and each of its contacts gets a file of its own.
+- Contacts sees only the folders of its address books. It leaves `.contact`
+  files, other files, and the icon of the Contacts folder itself alone.
+
+`%APPDATA%\wfc-contacts` has the accounts, a copy of each card to notice and
+merge changes, and what was deleted. Keep both folders for a full backup; the
+password works on this PC only. Removing the program deletes neither.
 
 ## Build
 

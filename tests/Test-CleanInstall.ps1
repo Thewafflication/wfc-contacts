@@ -131,6 +131,27 @@ if ($session) {
 }
 if (-not $p.HasExited) { Stop-Process $p; $p.WaitForExit() }
 
+# The real Contacts folder of this Windows, which nobody uses.
+Remove-Item Env:WFC_CONTACTS_HOME
+$place = "$env:USERPROFILE\Contacts"
+$ini = if (Test-Path "$place\desktop.ini") { (Get-FileHash (Get-Item -Force "$place\desktop.ini").FullName).Hash }
+$null = & "$folder\contactctl.exe" import "$Out\one.vcf"
+$book = "$place\Contacts"
+Check 'a file in the Contacts folder' (Test-Path "$book\Eva Example.vcf")
+Check 'its own desktop.ini is as it was' $(if ($ini) { (Get-FileHash (Get-Item -Force "$place\desktop.ini").FullName).Hash }) $ini
+Check 'accounts and the rest are in AppData' (Test-Path "$env:APPDATA\wfc-contacts\books")
+$contacts = $Icon
+$Icon = Join-Path (Split-Path $contacts) 'folder.ico'
+if (Test-Path $Icon) { Check 'icon of the address book' (Get-ShellIcon $book 'folder') 'ours' }
+if ($session) {
+    Copy-Item "$Out\one.vcf" "$book\Another.vcf"
+    Start-Process explorer.exe "`"$place`""
+    Start-Sleep 6
+    Save-Screen 'explorer'
+}
+$Icon = $contacts
+$env:WFC_CONTACTS_HOME = "$Out\home"
+
 $line = $values.QuietUninstallString
 $p = Start-Process "$folder\setup.exe" -ArgumentList $line.Substring($line.IndexOf('/remove')) -PassThru -Wait
 Check 'remove' $p.ExitCode 0
@@ -138,6 +159,8 @@ for ($i = 0; $i -lt 100 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseco
 Check 'folder is gone' (Test-Path $folder) 'False'
 Check 'entry is gone' (Test-Path $entry) 'False'
 Check 'shortcuts are gone' "$(Test-Path $links[0]) $(Test-Path $links[1])" 'False False'
+Check 'the files in the Contacts folder stay' (Test-Path "$book\Eva Example.vcf")
+Check 'and their icon' (Test-Path "$book\folder.ico")
 Check 'the contacts stay' (@(Get-ChildItem "$Out\home\Contacts" -Recurse -Filter *.vcf).Count) 1
 "$good passed, $bad failed"
 exit $bad
