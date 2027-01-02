@@ -12,8 +12,7 @@ Private Declare Function GetFileInformationByHandleEx Lib "kernel32" ( _
     ByVal file As Long, ByVal kind As Long, result As Byte, ByVal room As Long) As Long
 Private Declare Function SetFileInformationByHandle Lib "kernel32" ( _
     ByVal file As Long, ByVal kind As Long, source As Byte, ByVal size As Long) As Long
-Private Declare Function GetFileAttributesExW Lib "kernel32" ( _
-    path As Byte, ByVal level As Long, result As Byte) As Long
+Private Declare Function GetFileInformationByHandle Lib "kernel32" (ByVal file As Long, result As Byte) As Long
 Private Declare Sub SHChangeNotify Lib "shell32" ( _
     ByVal what As Long, ByVal flags As Long, first As Byte, ByVal second As Long)
 
@@ -73,7 +72,7 @@ Public Function ListFiles(ByVal path As String, names() As String, stamps() As S
                     ReDim Preserve stamps(0 To count * 2)
                 End If
                 names(count) = PartOf(result, at + 104, LongOf(result, at + 60))
-                stamps(count) = StampAt(result, at + 24, at + 40)
+                stamps(count) = StampAt(result, at + 24, at + 40, at + 96, at + 100)
                 count = count + 1
             End If
             size = LongOf(result, at)
@@ -85,19 +84,25 @@ Public Function ListFiles(ByVal path As String, names() As String, stamps() As S
     ListFiles = problem = 18 Or problem = 0     ' (18: no more files)
 End Function
 
-Private Function StampAt(bytes() As Byte, ByVal time As Long, ByVal size As Long) As String
-    StampAt = LongOf(bytes, time + 4) & "." & LongOf(bytes, time) & "." & LongOf(bytes, size)
+' When it was written, how long it is, and its number on the disk: two files that
+' were written at once and exchange their names differ only in that.
+Private Function StampAt(bytes() As Byte, ByVal time As Long, ByVal size As Long, ByVal low As Long, ByVal high As Long) As String
+    StampAt = Hex$(LongOf(bytes, time + 4)) & "." & Hex$(LongOf(bytes, time)) & "." & Hex$(LongOf(bytes, size)) & "." & _
+        Hex$(LongOf(bytes, high)) & "." & Hex$(LongOf(bytes, low))
 End Function
 
 ' The stamp of one file; "" when it is not there.
 Public Function StampOf(ByVal path As String) As String
-    Dim name() As Byte, result(0 To 35) As Byte, all() As Byte
+    Dim name() As Byte, result() As Byte, file As Long, good As Long
     If path = "" Then Exit Function
     name = WidePath(path)
-    If GetFileAttributesExW(name(0), 0, result(0)) = 0 Then Exit Function
-    If (result(0) And 16) <> 0 Then Exit Function
-    all = result
-    StampOf = StampAt(all, 20, 32)
+    file = CreateFileW(name(0), &H80, 7, 0, 3, &H2000000, 0)
+    If file = NoFile Then Exit Function
+    ReDim result(0 To 51)
+    good = GetFileInformationByHandle(file, result(0))
+    CloseHandle file
+    If good = 0 Or (result(0) And 16) <> 0 Then Exit Function
+    StampOf = StampAt(result, 20, 36, 48, 44)
 End Function
 
 ' 1: read only, 2: hidden, 4: system, 128: none of them.

@@ -61,7 +61,8 @@ the files alone.
 `ContactFolder` compares the files with the copies in `cards`. It does so at the
 start, before each synchronization, and every 3 seconds while no other window of
 the program is open. `files.txt` has for each card the name of its file, and the
-time and size that it had. Only a file with another time or size is read.
+time, size and number on the disk that it had. Only a file where one of them is
+another is read.
 
 The copies are why a change, a deletion and a missing disk can be told apart, and
 why nothing is lost with the folder. They are what 0.2 had, in the same place. So

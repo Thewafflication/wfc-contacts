@@ -29,6 +29,7 @@ trap { "FAIL  stopped: $_ (line $($_.InvocationInfo.ScriptLineNumber))"; exit 99
 function Check([string]$Name, $Is, $Should = $true) {
     if ("$Is" -eq "$Should") { $script:good++; "pass  $Name" } else { $script:bad++; "FAIL  $Name`: '$Is', not '$Should'" }
 }
+function CheckText([string]$Name, [string]$Text, [string]$Part) { Check $Name $(if ($Text.Contains($Part)) { $true } else { $Text }) }
 # How far a picture is from ours of the same size, over all dots on white: 0 to 255.
 function Compare-Icon([IntPtr]$Handle, [string]$Name, [bool]$Arrow) {
     if ($Handle -eq [IntPtr]::Zero) { return 'none' }
@@ -149,6 +150,16 @@ if ($session) {
     Start-Sleep 6
     Save-Screen 'explorer'
 }
+# The same folder, moved by the user.
+Add-Type -Namespace Clean -Name Known -MemberDefinition '[DllImport("shell32", CharSet = CharSet.Unicode)] public static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);'
+$id = [Guid]'56784854-C6CB-462B-8169-88E350ACB882'
+$null = New-Item -ItemType Directory -Force "$Out\moved"
+Check 'Contacts folder moved' ([Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, "$Out\moved")) 0
+CheckText 'not taken for empty' (& "$folder\contactctl.exe" list | Out-String) 'Eva Example'
+CheckText 'and asks for it there' (& "$folder\contactctl.exe" files | Out-String) "$Out\moved\Contacts"
+$null = & "$folder\contactctl.exe" files restore
+Check 'the files are in the moved one' (Test-Path "$Out\moved\Contacts\Eva Example.vcf")
+$null = [Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, $place)
 $Icon = $contacts
 $env:WFC_CONTACTS_HOME = "$Out\home"
 

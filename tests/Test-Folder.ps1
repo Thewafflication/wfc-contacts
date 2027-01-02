@@ -89,7 +89,8 @@ Check 'a name of the user stays' (Names $dir) 'Ann|Cid|Dora|Emil|My brother'
 Remove-Item "$dir\Cid.vcf"
 Check 'deleted' (Listed $place) 'Ann|Dora|Emil|Robert'
 Check 'but kept aside' (@(Get-ChildItem "$place\books\*\removed\*.vcf" | Where-Object { (Get-Content -Raw $_).Contains('FN:Cid') }).Count) 1
-# Two files change their names.
+# Two files change their names. (Written at the same time, and as long.)
+$now = Get-Date; 'Dora', 'Emil' | ForEach-Object { (Get-Item "$dir\$_.vcf").LastWriteTime = $now }; $null = Invoke-Contacts $place 'books'
 Rename-Item "$dir\Dora.vcf" 'x.vcf'; Rename-Item "$dir\Emil.vcf" 'Dora.vcf'; Rename-Item "$dir\x.vcf" 'Emil.vcf'
 Check 'names exchanged' (Listed $place) 'Ann|Dora|Emil|Robert'
 CheckHas 'each is what it says' ([IO.File]::ReadAllText("$dir\Emil.vcf")) 'FN:Dora'
@@ -115,8 +116,6 @@ CheckHas 'and keeps the contact' $said 'Dora'
 [IO.File]::WriteAllText("$dir\Emil.vcf", $whole)
 Write-Card "$dir\Half.vcf" 'FN:Half'
 Remove-Item "$dir\Empty.vcf"
-$raw = Invoke-Contacts $place 'list'
-if (-not $raw.Contains('Emil')) { "note  $raw"; Get-Content "$place\books\*\files.txt" | ForEach-Object { "note  $_" }; Get-Content "$dir\*.vcf" | ForEach-Object { "note  $_" } }
 Check 'whole now' (Listed $place) 'Anna|Dora|Emil|Half|Robert'
 CheckHas 'got a UID' ([IO.File]::ReadAllText("$dir\Half.vcf")) 'UID:'
 # Several cards in a file, one without a UID, then once more.
