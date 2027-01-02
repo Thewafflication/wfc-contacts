@@ -39,7 +39,8 @@ $unsigned = @()
 if ($Key) { Invoke-Wpm trust add (Resolve-Path $Key).ProviderPath } else { $unsigned = @('--allow-unsigned') }
 Invoke-Wpm install "$Work\$file" @unsigned
 Check "install $Old" "$code $(Get-Version)" "0 $Old"
-$cards = foreach ($one in 'Ann Adams', 'Mary Smith', 'Mary Smith', 'What? Ltd.') { "BEGIN:VCARD`r`nVERSION:4.0`r`nFN:$one`r`nX-KEEP;A=b:c $(++$script:n)`r`nEND:VCARD`r`n" }
+$n = 0
+$cards = foreach ($one in 'Ann Adams', 'Mary Smith', 'Mary Smith', 'What? Ltd.') { $n++; "BEGIN:VCARD`r`nVERSION:4.0`r`nFN:$one`r`nX-KEEP;A=b:c $n`r`nEND:VCARD`r`n" }
 [IO.File]::WriteAllText("$Work\four.vcf", -join $cards)
 $null = & "$folder\contactctl.exe" import "$Work\four.vcf"
 Check 'contacts made by it' (Get-Names) 'Ann Adams|Mary Smith|Mary Smith|What? Ltd.'
