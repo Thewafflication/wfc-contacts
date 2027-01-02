@@ -59,6 +59,11 @@ jobs:
           name: wfc-contacts-${{ matrix.arch }}
           path: out/installer/*.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-${{ matrix.arch }}
+          path: out/package/${{ matrix.arch }}/*.exe
+          retention-days: 7
       - name: Test
         shell: pwsh
         run: ./tests/Run-Tests.ps1 -Wfc "$PWD/out/wfc-$env:WFC_VERSION-${{ matrix.arch }}/wfc.exe" -Programs out/package/${{ matrix.arch }}

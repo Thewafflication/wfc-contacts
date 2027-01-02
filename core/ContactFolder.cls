@@ -25,6 +25,7 @@ Private links As Collection     ' the Ids of contacts by the names of their file
 Private others As Collection    ' name, stamp and UID of files that are no contact of their own
 Private lines As Long
 Private round_ As Long
+Private asking As Boolean       ' many were gone, and the user has not decided yet
 Private checked As Boolean      ' the copies were compared with files.txt
 Private gone As Collection      ' entries whose files are missing
 Private rewritten As Boolean    ' CardsIn gave another text than the file has
@@ -66,6 +67,8 @@ Public Sub Attach(ByVal owner As ContactBook, ByVal stateFolder As String, ByVal
                         If Not entry Is Nothing Then Unlink entry: entry.FileName = ""
                     Case ListMark
                         SetOther parts(1), parts(2), parts(3)
+                    Case "?"
+                        asking = parts(1) = "1"
                     Case "/"
                         SetOther parts(1), "", ""
                 End Select
@@ -128,6 +131,7 @@ End Function
 Private Sub Compact()
     Dim entry As ContactEntry, out As New WfcDavBuffer, bytes() As Byte, one As Variant, parts() As String
     out.Add LineOf("=", folderName, IIf(ownName, "1", "0"))
+    If asking Then out.Add LineOf("?", "1")
     For Each entry In book.Visible()
         If entry.FileName <> "" Then out.Add EntryLine(entry)
     Next
@@ -537,16 +541,15 @@ Public Function Look() As Long
         End If
     Next
     If gone.Count = 0 Then
-        Trouble = ""
+        Ask False
     ElseIf book.ReadOnly Then
         PutBack
-    ElseIf gone.Count >= 10 Or gone.Count >= 2 And gone.Count * 2 >= total Then
-        Trouble = "many"
-    ElseIf Not fresh And Trouble = "" Then
+    ElseIf asking Or gone.Count >= 10 Or gone.Count >= 2 And gone.Count * 2 >= total Then
+        ' (Until all are back: some may still be on their way.)
+        Ask True
+    ElseIf Not fresh Then
         ' (Some programs save by deleting and writing anew: only when it stays away.)
         Look = changes + DeleteGone()
-    ElseIf Trouble = "many" Then
-        Trouble = ""
     End If
     CountMissing = gone.Count
     CountDue = 0
@@ -555,6 +558,12 @@ Public Function Look() As Long
         If Trouble = "folder" Then Exit For
     Next
 End Function
+
+Private Sub Ask(ByVal value As Boolean)
+    If value <> asking Then Note LineOf("?", IIf(value, "1", "0"))
+    asking = value
+    Trouble = IIf(value, "many", "")
+End Sub
 
 ' Whether files are missing of which the next Look will say more.
 Public Property Get Waiting() As Boolean
@@ -717,7 +726,7 @@ End Function
 Public Function AcceptDeletion() As Long
     Look
     If Trouble <> "many" Then Exit Function
-    Trouble = ""
+    Ask False
     AcceptDeletion = DeleteGone()
     CountMissing = 0
 End Function
@@ -726,7 +735,7 @@ Private Sub PutBack()
     Dim entry As ContactEntry, all As Collection
     Set all = gone
     Set gone = New Collection
-    Trouble = ""
+    Ask False
     For Each entry In all
         Unlink entry
         entry.FileStamp = ""
@@ -748,7 +757,7 @@ Public Function Restore() As Boolean
         Next
         Set others = New Collection
         Set gone = New Collection
-        Trouble = ""
+        Ask False
         If Not MakeIt() Then Trouble = "folder": Exit Function
         Compact
     End If

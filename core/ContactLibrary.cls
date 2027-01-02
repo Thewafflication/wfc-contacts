@@ -451,6 +451,7 @@ Private Function TakeBooks(ByVal account As ContactAccount, ByVal client As WfcD
         known.ReadOnly = one.ReadOnly
         If Not known.SaveFacts() Then Problem = "The address book cannot be saved in " & home & ".": Exit Function
         known.Files.Follow
+        If known.Files.Path = "" Then known.Files.Look
         allBooks.Remove known.Id
         PlaceBook known
     Next

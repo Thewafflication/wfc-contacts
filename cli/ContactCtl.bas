@@ -161,6 +161,7 @@ Private Function Work() As Long
         Case "add-book"
             If Needs(1, "a name") Then Work = 2: Exit Function
             If library.CreateBook(Rest_(2)) Is Nothing Then Work = Fail(library.Problem)
+            library.LookAtFiles
         Case "accounts"
             For Each account In library.Accounts
                 TellLine Left$(account.Id, 8) & "  " & account.Name & "  " & account.UserName & "  " & account.Start
