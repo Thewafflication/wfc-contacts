@@ -142,6 +142,14 @@ jobs:
         run: |
           $trust = if ($env:DRY_RUN -eq 'true') { @{} } else { @{ Key = 'release_keys/wfc-release.public' } }
           ./tests/Test-WpmPackage.ps1 -Package "out/packages/$env:NAME-${{ matrix.arch }}-$env:VERSION.zip" -Arch ${{ matrix.arch }} -Version $env:VERSION -Wpm (./installer/Get-Wpm.ps1 -Arch ${{ matrix.arch }}) @trust
+      - name: Update from the released 0.2.1
+        shell: pwsh
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $trust = if ($env:DRY_RUN -eq 'true') { @{} } else { @{ Key = 'release_keys/wfc-release.public' } }
+          ./tests/Test-Update.ps1 -Package "out/packages/$env:NAME-${{ matrix.arch }}-$env:VERSION.zip" -Arch ${{ matrix.arch }} -Version $env:VERSION -Wpm (./installer/Get-Wpm.ps1 -Arch ${{ matrix.arch }}) @trust
 
   publish:
     name: Publish
