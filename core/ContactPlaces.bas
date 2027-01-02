@@ -18,6 +18,9 @@ Private Declare Sub SHChangeNotify Lib "shell32" ( _
 
 Private Declare Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
 
+Public LivelyFiles As Boolean   ' windows must stay alive while many files are written
+Public StopFiles As Boolean     ' ends that; the next look goes on
+
 Private Const NoFile As Long = -1
 Private Const ContactsId As String = "{56784854-C6CB-462B-8169-88E350ACB882}"   ' FOLDERID_Contacts
 

@@ -13,12 +13,13 @@ Private Declare Function SendMessageA Lib "user32" ( _
 
 Sub Main()
     Dim library As New ContactLibrary, name As String
+    library.Lively = True
     If Not library.OpenHome(library.DefaultHome()) Then
         MsgBox library.Problem, vbExclamation, "Contacts"
         Exit Sub
     End If
-    library.Lively = True
-    name = Trim$(Replace(CommandText(), """", ""))
+    name = Trim$(CommandText())
+    If Left$(name, 1) = """" Then name = Split(name, """")(1)
     If LCase$(Right$(name, 4)) <> ".vcf" Then name = ""
     frmMain.Start library, name
 End Sub

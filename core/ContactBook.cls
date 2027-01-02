@@ -157,6 +157,10 @@ Public Property Get Files() As ContactFolder
     Set Files = shelf
 End Property
 
+Public Property Get CardsPath() As String
+    CardsPath = PathJoin(folder, "cards")
+End Property
+
 ' The program's copy of a card.
 Public Property Get CardFile(ByVal entry As ContactEntry) As String
     CardFile = CardPath(entry.Item.Id)

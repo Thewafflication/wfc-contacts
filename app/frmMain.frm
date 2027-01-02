@@ -458,6 +458,12 @@ Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     Show
     UseProgramIcon hwnd
     ShowSide "all", ""
+    ' (The first time after 0.2 that writes all files.)
+    SetBusy True
+    library.LookAtFiles
+    SetBusy False
+    If leaving Then Unload Me: Exit Sub
+    ShowSide "all", ""
     If library.Books.Count = 1 And shown.Count = 0 And library.Accounts.Count = 0 Then _
         lblStatus.Caption = "Add an account or import a file to begin. All works without an account too."
     mnuAutomatic.Checked = library.Setting("automatic") <> "0"

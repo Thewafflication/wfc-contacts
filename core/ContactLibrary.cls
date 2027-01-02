@@ -78,6 +78,9 @@ Public Function OpenHome(ByVal path As String) As Boolean
     Next
     If allBooks.Count = 0 Then TakeUp
     If allBooks.Count = 0 Then If CreateBook("Contacts") Is Nothing Then Exit Function
+    OpenHome = True
+    ' (A program with windows shows them first.)
+    If Lively Then Exit Function
     LookAtFiles
     For Each book In allBooks
         ' (Gone for a moment only, or deleted?)
@@ -87,7 +90,6 @@ Public Function OpenHome(ByVal path As String) As Boolean
         WaitShortly 900
         LookAtFiles
     End If
-    OpenHome = True
 End Function
 
 ' The folders of address books that this home does not know: after a new
@@ -120,7 +122,10 @@ End Property
 ' contacts changed.
 Public Function LookAtFiles() As Long
     Dim book As ContactBook
+    StopFiles = False
+    LivelyFiles = Lively
     For Each book In allBooks
+        If StopFiles Then Exit For
         LookAtFiles = LookAtFiles + book.Files.Look()
     Next
 End Function
@@ -470,6 +475,7 @@ End Function
 
 Public Sub Cancel()
     stopped = True
+    StopFiles = True
     If Not running Is Nothing Then running.Cancel
     If Not working Is Nothing Then working.Transport.Cancel
 End Sub

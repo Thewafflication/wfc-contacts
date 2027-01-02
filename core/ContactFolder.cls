@@ -175,6 +175,11 @@ Private Sub NoteOther(ByVal name As String, ByVal stamp As String, ByVal uid As 
     If stamp = "" Then Note LineOf("/", name) Else Note LineOf(ListMark, name, stamp, Replace(uid, vbTab, " "))
 End Sub
 
+Private Function TextAt(ByVal all As Collection, ByVal key As String) As String
+    On Error Resume Next
+    TextAt = all(key)
+End Function
+
 Private Function OtherOf(ByVal name As String) As String
     On Error Resume Next
     OtherOf = others("n" & name)
@@ -484,7 +489,7 @@ End Sub
 ' renamed or deleted there. The result is the number of contacts that changed.
 Public Function Look() As Long
     Dim names() As String, stamps() As String, count As Long, i As Long, k As Variant, entry As ContactEntry, parts() As String
-    Dim loose As New Collection, idle As New Collection, fresh As Boolean, total As Long, changes As Long, path_ As String
+    Dim loose As New Collection, idle As New Collection, fresh As Boolean, total As Long, changes As Long, path_ As String, written As Long
     CountUnreadable = 0
     If Trouble = "folder" Then Trouble = ""
     If Not Ready() Then Trouble = "folder": Exit Function
@@ -556,8 +561,15 @@ Public Function Look() As Long
     CountMissing = gone.Count
     CountDue = 0
     For Each entry In book.Visible()
-        If entry.FileName = "" Or entry.Due Then If Not IsGone(entry) Then If Not PutOut(entry) Then CountDue = CountDue + 1
-        If Trouble = "folder" Then Exit For
+        If entry.FileName = "" Or entry.Due Then
+            If Not entry.Item.Deleted And Not IsGone(entry) Then If Not PutOut(entry) Then CountDue = CountDue + 1
+            written = written + 1
+            If written Mod 10 = 0 Then
+                TellProgress book.Name & ": Writing contact file " & written & "..."
+                If LivelyFiles Then DoEvents
+            End If
+        End If
+        If Trouble = "folder" Or StopFiles Then Exit For
     Next
 End Function
 
@@ -583,10 +595,18 @@ End Function
 ' version of the program worked on it, or this one was stopped) is due.
 Private Sub CheckCopies()
     Dim entry As ContactEntry, cards As Collection, text As String, stamp As String
+    Dim names() As String, stamps() As String, count As Long, i As Long, same As New Collection, sure As Boolean
     checked = True
+    ' (One listing is much faster than a question for each.)
+    ListFiles book.CardsPath, names, stamps, count
+    For i = 0 To count - 1
+        same.Add stamps(i), "n" & names(i)
+    Next
     For Each entry In book.Visible()
         If entry.FileName <> "" Then
-            If StampOf(book.CardFile(entry)) <> entry.CardStamp Then
+            sure = TextAt(same, "n" & entry.Item.Id & ".vcf") = entry.CardStamp
+            If Not sure Then sure = StampOf(book.CardFile(entry)) = entry.CardStamp
+            If Not sure Then
                 entry.Due = True
                 stamp = StampOf(PathJoin(Path, entry.FileName))
                 ' (Both changed: the user compares them.)
