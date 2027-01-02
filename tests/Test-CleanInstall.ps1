@@ -166,12 +166,18 @@ if ($session) {
 Add-Type -Namespace Clean -Name Known -MemberDefinition '[DllImport("shell32", CharSet = CharSet.Unicode)] public static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);'
 $id = [Guid]'56784854-C6CB-462B-8169-88E350ACB882'
 $null = New-Item -ItemType Directory -Force "$Out\moved"
-Check 'Contacts folder moved' ([Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, "$Out\moved")) 0
-CheckText 'not taken for empty' (& "$folder\contactctl.exe" list | Out-String) 'Eva Example'
-CheckText 'and asks for it there' (& "$folder\contactctl.exe" files | Out-String) "$Out\moved\Contacts"
-$null = & "$folder\contactctl.exe" files restore
-Check 'the files are in the moved one' (Test-Path "$Out\moved\Contacts\Eva Example.vcf")
-$null = [Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, $place)
+$moved = [Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, "$Out\moved")
+if ($moved -eq -2147024894 -and -not $session) {
+    # (The account System has no such folder that could be moved.)
+    'note  the Contacts folder of this account cannot be moved: not tried'
+} else {
+    Check 'Contacts folder moved' $moved 0
+    CheckText 'not taken for empty' (& "$folder\contactctl.exe" list | Out-String) 'Eva Example'
+    CheckText 'and asks for it there' (& "$folder\contactctl.exe" files | Out-String) "$Out\moved\Contacts"
+    $null = & "$folder\contactctl.exe" files restore
+    Check 'the files are in the moved one' (Test-Path "$Out\moved\Contacts\Eva Example.vcf")
+    $null = [Clean.Known]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, $place)
+}
 $Icon = $contacts
 $env:WFC_CONTACTS_HOME = "$Out\home"
 

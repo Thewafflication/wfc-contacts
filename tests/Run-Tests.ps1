@@ -14,6 +14,9 @@ ones. The setup program is tested only if it was built: installer/Build-Installe
 -Real runs the programs against another server instead, for example Radicale on
 this PC. The user should have no address book there yet.
 
+-Only names the tests to run, such as Core, Folder. -Together is how many run at
+once: 2 on a slow PC, where the windows would take longer than the tests wait.
+
 .EXAMPLE
 ./tests/Run-Tests.ps1
 
@@ -28,7 +31,9 @@ param(
     [string]$Programs = '',
     [string]$Real = '',
     [string]$User = 'eva',
-    [string]$Password = 'example'
+    [string]$Password = 'example',
+    [string[]]$Only = @(),
+    [int]$Together = 8
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +48,7 @@ else { & "$root/Build.ps1" -Wfc $Wfc -Output "$work/bin" }
 $names = 'Core', 'CommandLine', 'Folder', 'Windows', 'WindowsAccount', 'Automatic'
 if (Get-ChildItem "$root/out/installer/*.exe" -ErrorAction SilentlyContinue) { $names += 'InstallerWizard', 'InstallerSilent' }
 else { 'skip  Installer  (not built)' }
+if ($Only) { $names = $names | Where-Object { $_ -in $Only } }
 
 if ($Real) {
     $more = @{ Root = $root; Server = $Real; Wfc = $Wfc; Programs = "$work\bin"; User = $User; Password = $Password }
@@ -67,7 +73,7 @@ try {
 
     # Each has a folder and a part of the server of its own, so they run at once.
     $jobs = foreach ($name in $names) {
-        Start-ThreadJob -Name $name -ArgumentList $name, $root, $work, $address, $Wfc -ScriptBlock {
+        Start-ThreadJob -ThrottleLimit $Together -Name $name -ArgumentList $name, $root, $work, $address, $Wfc -ScriptBlock {
             param($name, $root, $work, $address, $wfc)
             & "$root/tests/Test-$name.ps1" -Root $root -Work "$work\$name" -Server $address -Wfc $wfc -Programs "$work\bin"
         }
