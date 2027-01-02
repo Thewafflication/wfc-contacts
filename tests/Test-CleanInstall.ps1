@@ -155,8 +155,9 @@ if ($session) {
         Start-Process explorer.exe "`"$($one[1])`""
         Start-Sleep 5
         $shown = @((New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.Document.Folder.Self.Path -eq $one[1] })
-        if ($shown) { $shown[0].Document.CurrentViewMode = 1; $shown[0].Document.IconSize = 96; $shown[0].Left = 150; $shown[0].Top = 60; $shown[0].Width = 800; $shown[0].Height = 480 }
-        Start-Sleep 2
+        if ($shown) { $shown[0].Document.CurrentViewMode = 1; $shown[0].Document.IconSize = 96; $shown[0].Left = 150; $shown[0].Top = 60; $shown[0].Width = 800; $shown[0].Height = 480
+            Start-Sleep 2; $shown[0].Refresh() }
+        Start-Sleep 8
         Save-Screen $one[0]
         if ($shown) { $shown[0].Quit() }
     }

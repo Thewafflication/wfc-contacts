@@ -63,7 +63,8 @@ Later, `wpm update` and `wpm upgrade wfc-contacts`. To remove it:
 - **Google, Microsoft and others that sign in with OAuth.** Services with an
   app password, such as iCloud, should work. None was tried.
 - The only real server it was tried with is Radicale 3.9.4, on the same PC.
-- Importing is slow: 500 contacts took 6 to 10 seconds.
+- Importing is slow: 500 contacts took about 20 seconds on one PC. The first start
+  after 0.2 writes all files once, 900 contacts in 18 seconds there.
 - The mouse wheel does not move the lists.
 - No printing, no CSV files, no search for duplicates.
 - The password of a proxy cannot be set.
