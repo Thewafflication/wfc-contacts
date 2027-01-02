@@ -24,6 +24,7 @@ Sub Main()
         TellLine "contactctl: " & library.Problem
         EndWithCode 1
     End If
+    If words(1) <> "files" Then TellTrouble
     code = Work()
     library.CloseHome
     If code <> 0 Then EndWithCode code
@@ -43,6 +44,9 @@ Private Sub Help()
     TellLine "                                          asks for the password, or reads it from a pipe"
     TellLine "  contactctl remove-account <address>     the server keeps its contacts"
     TellLine "  contactctl sync"
+    TellLine "  contactctl files                        the folder of each address book, and what is wrong"
+    TellLine "  contactctl files restore                writes files and folders again that are gone"
+    TellLine "  contactctl files delete                 deletes the contacts whose files are gone"
     TellLine "  contactctl conflicts                    contacts that were changed here and there"
     TellLine "  contactctl resolve <id> mine|theirs|both"
     TellLine ""
@@ -50,7 +54,7 @@ Private Sub Help()
     TellLine "  --version 3.0|4.0     of the exported cards (else each as it is)"
     TellLine "  --user <name>         when it is not the e-mail address"
     TellLine "  --trust <host>        lets the password go to this host too"
-    TellLine "  --home <folder>       instead of %APPDATA%\wfc-contacts"
+    TellLine "  --home <folder>       keeps all in this folder, the contacts too"
     TellLine ""
     TellLine "The exit code is 0 when all went well, 1 for a failure, 2 for a wrong call."
 End Sub
@@ -177,6 +181,9 @@ Private Function Work() As Long
                 If Not good Then Work = Fail(account.Name & ": " & library.Problem)
             Next
             If library.ConflictCount > 0 Then TellLine library.ConflictCount & " conflicts: see contactctl conflicts"
+        Case "files"
+            If words.Count > 1 Then If words(2) <> "restore" And words(2) <> "delete" Then TellLine "contactctl: say restore or delete": Work = 2: Exit Function
+            Work = FilesOfBooks(book)
         Case "conflicts"
             For Each entry In library.Find("", book)
                 If entry.HasConflict Then
@@ -207,6 +214,29 @@ End Function
 
 Private Function ListPart(ByVal text As String, Optional ByVal known As String) As String
     If text <> "" And text <> known Then ListPart = "  " & text
+End Function
+
+' What is wrong with the files. Nothing was deleted for it.
+Private Sub TellTrouble()
+    Dim book As ContactBook
+    For Each book In library.Books
+        If book.Files.TroubleText <> "" Then TellLine "note: " & book.Name & ": " & book.Files.TroubleText & IIf(book.Files.Trouble = "", "", "; see contactctl files")
+    Next
+End Sub
+
+Private Function FilesOfBooks(ByVal only As ContactBook) As Long
+    Dim book As ContactBook
+    For Each book In library.Books
+        If only Is Nothing Or only Is book Then
+            If words.Count = 1 Then
+                TellLine book.Name & "  " & book.Files.Place & ListPart(book.Files.TroubleText)
+            ElseIf words(2) = "restore" Then
+                If Not book.Files.Restore() Then FilesOfBooks = Fail(book.Name & ": " & book.Files.TroubleText)
+            Else
+                TellLine book.Name & ": " & book.Files.AcceptDeletion() & " deleted"
+            End If
+        End If
+    Next
 End Function
 
 Private Function FullPath(ByVal path As String) As String

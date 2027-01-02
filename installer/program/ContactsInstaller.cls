@@ -162,7 +162,7 @@ Public Sub Show()
 End Sub
 
 Private Function KeptText() As String
-    KeptText = "Your contacts and accounts stay in " & PathJoin(Environ$("APPDATA"), "wfc-contacts") & "."
+    KeptText = "Your contacts stay in your Contacts folder, and the accounts in " & PathJoin(Environ$("APPDATA"), "wfc-contacts") & "."
 End Function
 
 Private Sub wizard_PageShowing(ByVal page As String)
@@ -223,7 +223,7 @@ Private Sub wizard_Summing()
     End If
     wizard.AddSummary "Folder", Folder
     If Action = "remove" Then
-        wizard.AddSummary "Contacts", "They stay in " & PathJoin(Environ$("APPDATA"), "wfc-contacts")
+        wizard.AddSummary "Contacts", "They stay in your Contacts folder"
     Else
         wizard.AddSummary "Shortcuts", "Start menu" & IIf(Desktop, " and desktop", "")
         wizard.AddSummary "vCard files", IIf(Cards, "Contacts under ""Open with""", "No change")

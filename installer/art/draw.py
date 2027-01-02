@@ -1,4 +1,4 @@
-"""Draws contacts.ico, contacts.png (the same, large), the icon of the main window (app/frmMain.frx) and the pictures of the installer: side*.bmp, corner*.bmp.
+"""Draws contacts.ico, folder.ico (and core/Folder.res, which carries it), contacts.png (the same, large), the icon of the main window (app/frmMain.frx) and the pictures of the installer: side*.bmp, corner*.bmp.
 
 Needs Pillow. The results are in the repository; run this only to change them.
 """
@@ -76,6 +76,50 @@ def icon(size):
 LARGE = icon(1024)
 
 
+def folder(size):
+    """The icon of an address book's folder: a folder in the blue of the tile, with the card on it."""
+    k = 16 if size <= 64 else 4
+    n = size * k
+    small = size <= 24
+
+    def at(*values):
+        return [round(v * size / 32) * k for v in values]
+
+    picture = Image.new('RGBA', (n, n))
+    draw = ImageDraw.Draw(picture)
+    x0, y0, x1, y1 = at(1, 4, 31, 28)
+    draw.rounded_rectangle([x0, y0, at(14)[0] - 1, y1 - 1], n * .06, fill=(16, 66, 158))
+    draw.rounded_rectangle([x0, at(7)[0], x1 - 1, y1 - 1], n * .06, fill=(16, 66, 158))
+    front = Image.new('L', (n, n))
+    ImageDraw.Draw(front).rounded_rectangle([x0, at(9)[0], x1 - 1, y1 - 1], n * .06, fill=255)
+    face = gradient(n, n, BLUE, DARK)
+    picture.paste(face, (0, 0), front)
+    holes = Image.new('L', (n, n))
+    hole = ImageDraw.Draw(holes)
+    cx0, cy0, cx1, cy1 = at(7, 12, 25, 25) if not small else at(5, 11, 27, 26)
+    draw.rounded_rectangle([cx0, cy0, cx1 - 1, cy1 - 1], n * .04, fill='white')
+    w, h = cx1 - cx0, cy1 - cy0
+    hole.ellipse([cx0 + w * .15, cy0 + h * .16, cx0 + w * .15 + h * .32, cy0 + h * .48], fill=255)
+    hole.rounded_rectangle([cx0 + w * .08, cy0 + h * .55, cx0 + w * .07 + h * .5, cy0 + h * .84], h * .12, fill=255,
+                           corners=(True, True, False, False))
+    line = max(1, round(size / 20)) * k
+    for share, right in ((.25, .9), (.6, .78)):
+        y = round((cy0 + h * share) / k) * k
+        hole.rectangle([round((cx0 + w * .55) / k) * k, y, round((cx0 + w * right) / k) * k - 1, y + line - 1], fill=255)
+    picture.paste(face, (0, 0), holes)
+    return picture.resize((size, size), Image.LANCZOS if size > 64 else Image.BOX)
+
+
+def resource(kind, name, data):
+    """A .res file with one entry, for LoadResData(name, kind)."""
+    def entry(head, body):
+        head += bytes(-len(head) % 4)
+        return struct.pack('<II', len(body), 8 + len(head) + 16) + head + struct.pack('<IHHII', 0, 0x30, 1033, 0, 0) + \
+            body + bytes(-len(body) % 4)
+    words = ''.join(word + '\0' for word in (kind, name)).encode('utf-16-le')
+    return struct.pack('<IIHHHH', 0, 32, 0xffff, 0, 0xffff, 0) + bytes(16) + entry(words, data)
+
+
 def side(scale):
     w, h = round(172 * scale), round(390 * scale)
     picture = gradient(w, h, TOP, BOTTOM)
@@ -102,12 +146,12 @@ def corner(size):
     return Image.alpha_composite(picture, LARGE.resize((size, size), Image.LANCZOS)).convert('RGB')
 
 
-def ico(sizes):
+def ico(sizes, draw=icon):
     """Bitmaps, which all readers know; only the one of 256 is a PNG."""
     parts = []
     for s in sizes:
         data = io.BytesIO()
-        icon(s).save(
+        draw(s).save(
             data, 'ICO', sizes=[(s, s)], bitmap_format='png' if s == 256 else 'bmp')
         parts.append((data.getvalue()[6:18], data.getvalue()[22:]))
     at, head, body = 6 + 16 * len(parts), struct.pack('<HHH', 0, 1, len(parts)), b''
@@ -119,6 +163,8 @@ def ico(sizes):
 
 (HERE / 'contacts.ico').write_bytes(ico([16, 20, 24, 32, 40, 48, 64, 256]))
 
+(HERE / 'folder.ico').write_bytes(ico([16, 20, 24, 32, 48, 64, 256], folder))
+(HERE / '../../core/Folder.res').write_bytes(resource('ICONFILE', 'FOLDER', (HERE / 'folder.ico').read_bytes()))
 LARGE.resize((512, 512), Image.LANCZOS).save(HERE / 'contacts.png')
 
 

@@ -348,6 +348,9 @@ Begin VB.Form frmMain
          Caption         =   "&Export what the list shows..."
          Shortcut        =   ^E
       End
+      Begin VB.Menu mnuOpenFolder
+         Caption         =   "&Open the folder of the contacts"
+      End
       Begin VB.Menu mnuLine2
          Caption         =   "-"
       End
@@ -445,9 +448,12 @@ Private nextSync As Date            ' when it synchronizes by itself
 Private signInFailed As Boolean     ' not by itself until the user did something
 Private failures As Long            ' one after the other
 Private lastSync As Date
+Private nextLook As Date            ' when it looks at the files
+Private askedAbout As String        ' the trouble with the files that the user put off
 Private quickTest As Long           ' seconds; the tests cannot wait for minutes
 
 Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
+    Dim entry As ContactEntry
     Set library = opened
     Show
     UseProgramIcon hwnd
@@ -458,7 +464,10 @@ Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     quickTest = Val(Environ$("WFC_CONTACTS_TEST_SECONDS"))
     SyncIn 2
     tmrAuto.Enabled = True
-    If fileName <> "" Then ImportInto fileName
+    If fileName <> "" Then
+        Set entry = library.EntryOfFile(fileName)
+        If entry Is Nothing Then ImportInto fileName Else ShowList entry.Item.Id
+    End If
 End Sub
 
 Private Sub Form_Load()
@@ -633,6 +642,7 @@ Private Function Unsent() As String
     For Each book In library.Books
         count = count + book.Waiting
         If book.LastProblem <> "" Then Unsent = Unsent & "  -  " & book.Name & ": " & book.LastProblem
+        If book.Files.TroubleText <> "" Then Unsent = Unsent & "  -  " & book.Name & ": " & book.Files.TroubleText
     Next
     If count > 0 Then Unsent = "  -  " & count & IIf(count = 1, " change", " changes") & " to synchronize" & Unsent
 End Function
@@ -766,11 +776,13 @@ Private Sub cmdEdit_Click()
     before = book.CardText(entry)
     If Not frmContact.Edit(card, card.DisplayName) Then Exit Sub
     If card.Format() = before Then Exit Sub
-    ' (The synchronization may have brought another version meanwhile.)
+    ' (The synchronization may have brought another version meanwhile, or
+    ' somebody changed the file.)
+    book.Files.LookAt entry
     If book.CardText(entry) <> before Then
         If book.EntryOf(entry.Item.Id) Is Nothing Then
             Set entry = Nothing
-        ElseIf MsgBox("This contact was changed by the synchronization while you edited it. Save yours over it?", vbYesNo + vbQuestion) = vbNo Then
+        ElseIf MsgBox("This contact was changed by the synchronization or in its file while you edited it. Save yours over it?", vbYesNo + vbQuestion) = vbNo Then
             ShowSideAgain entry.Item.Id
             Exit Sub
         End If
@@ -981,7 +993,7 @@ Private Sub mnuRemoveBook_Click()
     If book.AccountId <> "" Then MsgBox "This address book belongs to an account. Account, Remove account takes it away.", vbInformation: Exit Sub
     If library.Books.Count = 1 Then MsgBox "The last address book stays.", vbInformation: Exit Sub
     If MsgBox("Remove the address book " & book.Name & " with " & book.Visible().Count & " contacts?" & vbCrLf & _
-        "Its files go to the folder ""removed"" in " & library.Folder, vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+        "Its files leave " & library.CardsFolder & " and go to the folder ""removed"" in " & library.Folder, vbYesNo + vbQuestion) <> vbYes Then Exit Sub
     If Not library.RemoveBook(book) Then MsgBox library.Problem, vbExclamation
     ShowSide "all", ""
 End Sub
@@ -1045,11 +1057,67 @@ Private Sub SyncIn(ByVal seconds As Long)
 End Sub
 
 Private Sub tmrAuto_Timer()
-    If busy Or leaving Or signInFailed Or Not mnuAutomatic.Checked Then Exit Sub
+    If busy Or leaving Then Exit Sub
+    If Now >= nextLook And Forms.Count = 1 Then LookAtFiles
+    If signInFailed Or Not mnuAutomatic.Checked Then Exit Sub
     If library.Accounts.Count = 0 Or Now < nextSync Then Exit Sub
     ' (Somebody edits a contact: later.)
     If Forms.Count > 1 Then Exit Sub
     Synchronize True
+End Sub
+
+' Takes over what was done to the files in Explorer, and asks about what may be
+' an accident.
+Private Sub LookAtFiles()
+    Dim book As ContactBook, before As String, after As String, selected As String
+    nextLook = DateAdd("s", 3, Now)
+    before = Unsent()
+    If library.LookAtFiles() > 0 Then
+        If Not Current Is Nothing Then selected = Current.Item.Id
+        If library.Accounts.Count > 0 Then SyncIn 20
+        ShowSideAgain selected
+    Else
+        after = Unsent()
+        If after <> before Then lblStatus.Caption = shown.Count & IIf(shown.Count = 1, " contact", " contacts") & LastTime() & after
+    End If
+    For Each book In library.Books
+        If book.Files.Trouble <> "" Then If InStr(askedAbout, "|" & book.Id & book.Files.TroubleText & "|") = 0 Then AskAboutFiles book: Exit For
+    Next
+End Sub
+
+Private Sub AskAboutFiles(ByVal book As ContactBook)
+    Dim texts As New Collection, count As Long, n As Long
+    askedAbout = askedAbout & "|" & book.Id & book.Files.TroubleText & "|"
+    count = book.Files.CountMissing
+    If book.Files.Trouble = "many" Then
+        texts.Add "Write the files again"
+        texts.Add "Leave it for now"
+        texts.Add "Delete these contacts" & IIf(book.AccountId = "", "", ", on the server too")
+        n = frmChoose.Ask(count & " contact files of " & book.Name & " are gone. What shall happen?", texts)
+    Else
+        texts.Add "Leave it for now: it may come back"
+        texts.Add "Make it again with all contacts"
+        n = IIf(frmChoose.Ask("The folder of " & book.Name & " is not there any more.", texts) = 2, 1, 0)
+    End If
+    If n = 1 Then
+        If Not book.Files.Restore() Then MsgBox "That did not work: " & book.Files.TroubleText & ".", vbExclamation
+    ElseIf n = 3 Then
+        If MsgBox("Delete " & count & " contacts of " & book.Name & "?", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+        book.Files.AcceptDeletion
+        AfterSave book
+    End If
+    ' (When it happens again, the user is asked again.)
+    If book.Files.Trouble = "" Then askedAbout = ""
+    ShowSideAgain ""
+End Sub
+
+Private Sub mnuOpenFolder_Click()
+    Dim book As ContactBook, path As String
+    path = library.CardsFolder
+    Set book = CurrentBook
+    If Not book Is Nothing Then If book.Files.Path <> "" Then path = book.Files.Path
+    If Not FolderThere(path) Then MsgBox "The folder " & path & " is not there.", vbExclamation: askedAbout = "": Exit Sub
+    Shell "explorer.exe """ & path & """", vbNormalFocus
 End Sub
 
 ' `quiet`: nobody asked for it, so nothing may come in the way of the user.
@@ -1148,7 +1216,7 @@ End Sub
 
 Private Sub mnuAbout_Click()
     MsgBox "WFC Contacts " & App.Major & "." & App.Minor & "." & App.Revision & vbCrLf & _
-        "Contacts with CardDAV and vCard 4.0." & vbCrLf & vbCrLf & "The contacts are in" & vbCrLf & library.Folder & vbCrLf & vbCrLf & _
+        "Contacts with CardDAV and vCard 4.0." & vbCrLf & vbCrLf & "The contacts are in" & vbCrLf & library.CardsFolder & vbCrLf & "Accounts and what the synchronization needs are in" & vbCrLf & library.Folder & vbCrLf & vbCrLf & _
         "Free software under the GPL 3, without any warranty.", vbInformation, "About"
 End Sub
 

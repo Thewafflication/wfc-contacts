@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-Builds the programs and tests them: cards and books, the command line, and the
-windows, with a CardDAV server of its own on 127.0.0.1.
+Builds the programs and tests them: cards and books, the command line, the
+Contacts folder, and the windows, with a CardDAV server of its own on 127.0.0.1.
 
 .DESCRIPTION
 Python 3.9 or later and openssl (it comes with Git) must be there. The windows
@@ -40,7 +40,7 @@ $work = (Resolve-Path $work).Path
 
 if ($Programs) { $null = New-Item -ItemType Directory "$work/bin"; Copy-Item "$Programs/*.exe" "$work/bin" }
 else { & "$root/Build.ps1" -Wfc $Wfc -Output "$work/bin" }
-$names = 'Core', 'CommandLine', 'Windows', 'WindowsAccount', 'Automatic'
+$names = 'Core', 'CommandLine', 'Folder', 'Windows', 'WindowsAccount', 'Automatic'
 if (Get-ChildItem "$root/out/installer/*.exe" -ErrorAction SilentlyContinue) { $names += 'InstallerWizard', 'InstallerSilent' }
 else { 'skip  Installer  (not built)' }
 

@@ -1,0 +1,8 @@
+name=My work & co
+account=7f4facd1-20d1-40c7-8ecb-46681b1b46e2
+address=http://127.0.0.1:56195/plain/books/work/
+versions=3.0 4.0
+readonly=0
+token=urn:t:0
+synced=20270102T051604Z
+problem=

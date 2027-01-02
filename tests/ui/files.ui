@@ -1,0 +1,10 @@
+waitfor frmMain.lblName caption W1
+waitfor frmMain.lblStatus caption 7 contacts
+get frmMain.lblStatus caption
+waitfor frmChoose.lblQuestion caption 4 contact files of Contacts are gone. What shall happen?
+get frmChoose.lblQuestion caption
+screenshot frmChoose files
+click frmChoose.cmdOk
+wait 1000
+get frmMain.lblStatus caption
+click frmMain.mnuExit

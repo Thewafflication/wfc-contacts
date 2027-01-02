@@ -15,6 +15,7 @@ Public CountChanges As Long     ' what the last SyncAccount did, here and there
 Public Lively As Boolean        ' the program has windows that must stay alive
 
 Private home As String
+Private cardsRoot As String         ' the folder with the folders of the books
 Private allBooks As Collection
 Private allAccounts As Collection
 Private lockHandle As Long
@@ -32,7 +33,19 @@ End Sub
 ' The folder that is used when none is given.
 Public Function DefaultHome() As String
     DefaultHome = Environ$("WFC_CONTACTS_HOME")
-    If DefaultHome = "" Then DefaultHome = PathJoin(Environ$("APPDATA"), "wfc-contacts")
+    If DefaultHome = "" Then DefaultHome = UsualHome()
+End Function
+
+Private Function UsualHome() As String
+    UsualHome = PathJoin(Environ$("APPDATA"), "wfc-contacts")
+End Function
+
+' Where the files of the contacts are: the Contacts folder of Windows. With
+' another home than the usual one all stays together in that one.
+Private Function RootFor(ByVal path As String) As String
+    RootFor = Environ$("WFC_CONTACTS_FOLDER")
+    If RootFor <> "" Then Exit Function
+    If LCase$(path) = LCase$(UsualHome()) Then RootFor = ContactsPlace() Else RootFor = PathJoin(path, "Contacts")
 End Function
 
 Public Function OpenHome(ByVal path As String) As Boolean
@@ -48,6 +61,7 @@ Public Function OpenHome(ByVal path As String) As Boolean
         Exit Function
     End If
     LoadSettings
+    cardsRoot = RootFor(home)
     For Each name In FolderNames(PathJoin(home, "accounts"))
         If Right$(name, 4) = ".txt" Then
             Set account = New ContactAccount
@@ -59,12 +73,30 @@ Public Function OpenHome(ByVal path As String) As Boolean
         If Right$(name, 1) = "\" Then
             Set book = New ContactBook
             book.Id = Left$(name, Len(name) - 1)
-            If book.Load(PathJoin(home, "books\" & book.Id)) Then PlaceBook book
+            If book.Load(PathJoin(home, "books\" & book.Id), cardsRoot) Then PlaceBook book
         End If
     Next
+    If allBooks.Count = 0 Then TakeUp
     If allBooks.Count = 0 Then If CreateBook("Contacts") Is Nothing Then Exit Function
+    LookAtFiles
+    For Each book In allBooks
+        ' (Gone for a moment only, or deleted?)
+        If book.Files.Waiting Then Rest 900: LookAtFiles: Exit For
+    Next
     OpenHome = True
 End Function
+
+' The folders of address books that this home does not know: after a new
+' installation, or when only the Contacts folder came back from a backup.
+Private Sub TakeUp()
+    Dim name As Variant, id As String
+    For Each name In FolderNames(cardsRoot)
+        If Right$(name, 1) = "\" Then
+            id = OwnerOf(PathJoin(cardsRoot, Left$(name, Len(name) - 1)))
+            If Len(id) = 36 And Not id Like "*[!0-9a-f-]*" Then If BookOf(id) Is Nothing Then CreateBook Left$(name, Len(name) - 1), id
+        End If
+    Next
+End Sub
 
 Public Sub CloseHome()
     UnlockFile lockHandle
@@ -74,6 +106,30 @@ End Sub
 Public Property Get Folder() As String
     Folder = home
 End Property
+
+' The Contacts folder, or what is used instead.
+Public Property Get CardsFolder() As String
+    CardsFolder = cardsRoot
+End Property
+
+' Takes over what was done to the files of all books. The result is how many
+' contacts changed.
+Public Function LookAtFiles() As Long
+    Dim book As ContactBook
+    For Each book In allBooks
+        LookAtFiles = LookAtFiles + book.Files.Look()
+    Next
+End Function
+
+' The contact whose file this is, or Nothing.
+Public Function EntryOfFile(ByVal path As String) As ContactEntry
+    Dim book As ContactBook, at As Long
+    at = InStrRev(path, "\")
+    If at < 2 Then Exit Function
+    For Each book In allBooks
+        If LCase$(Left$(path, at - 1)) = LCase$(book.Files.Path) Then Set EntryOfFile = book.Files.EntryNamed(Mid$(path, at + 1))
+    Next
+End Function
 
 ' ----- Settings: a line name=value for each in settings.txt
 
@@ -137,11 +193,11 @@ Private Function BookKey(ByVal book As ContactBook) As String
     BookKey = book.AccountId & " " & FoldText(book.Name) & " " & book.Id
 End Function
 
-Public Function CreateBook(ByVal name As String) As ContactBook
+Public Function CreateBook(ByVal name As String, Optional ByVal id As String) As ContactBook
     Dim book As New ContactBook
-    book.Id = NewUuid()
+    book.Id = IIf(id = "", NewUuid(), id)
     book.Name = name
-    If Not book.Create(PathJoin(home, "books\" & book.Id)) Then Problem = "The address book cannot be written to " & home & ".": Exit Function
+    If Not book.Create(PathJoin(home, "books\" & book.Id), cardsRoot) Then Problem = "The address book cannot be written to " & home & ".": Exit Function
     PlaceBook book
     Set CreateBook = book
 End Function
@@ -149,6 +205,8 @@ End Function
 ' Takes a book out of the program. Its folder goes to `removed`, not away.
 Public Function RemoveBook(ByVal book As ContactBook) As Boolean
     MakeFolder PathJoin(home, "removed")
+    book.Files.Look
+    book.Files.TakeAllAway
     If Not MoveFile(PathJoin(home, "books\" & book.Id), PathJoin(home, "removed\book-" & book.Id)) Then
         Problem = "The address book cannot be moved."
         Exit Function
@@ -184,7 +242,7 @@ Public Function ImportFile(ByVal path As String, ByVal book As ContactBook, prob
         If card.Version <> book.NewestVersion And InStr(book.Versions, " " & card.Version & " ") = 0 And book.AccountId <> "" Then _
             ConvertCard card.Component, book.NewestVersion
         Set entry = book.FindUid(card.Uid)
-        If card.Uid = "" Then Set entry = Twin(card, book)
+        If card.Uid = "" Then Set entry = book.Twin(card)
         If Not entry Is Nothing Then If entry.Item.Deleted Then Set entry = Nothing: card.Uid = NewUuid()
         If entry Is Nothing Then
             book.Save card, Nothing, True
@@ -207,27 +265,6 @@ Public Function ImportFile(ByVal path As String, ByVal book As ContactBook, prob
     Next
     If book.TakeSaveFailure() Then Problem = "Not everything could be saved in " & home & ".": Exit Function
     ImportFile = True
-End Function
-
-' The contact that a card without a UID was saved as before: all it says is
-' the same.
-Private Function Twin(ByVal card As ContactCard, ByVal book As ContactBook) As ContactEntry
-    Dim entry As ContactEntry, before As ContactCard, name As String, mine As WfcDavComponent
-    name = card.DisplayName
-    For Each entry In book.Visible()
-        If entry.Name = name Then
-            Set before = book.Card(entry)
-            If Not before Is Nothing Then
-                ConvertCard before.Component, card.Version
-                before.Component.RemoveAll "UID"
-                before.Component.RemoveAll "REV"
-                Set mine = card.Component.Copy()
-                mine.RemoveAll "REV"
-                If before.Component.First("FN") Is Nothing Or mine.First("FN") Is Nothing Then mine.SetText "FN", name
-                If SameComponents(before.Component, mine) Then Set Twin = entry: Exit Function
-            End If
-        End If
-    Next
 End Function
 
 ' Writes contacts into one file. `version` is "3.0", "4.0" or "" for each as it is.
@@ -409,6 +446,7 @@ Private Function TakeBooks(ByVal account As ContactAccount, ByVal client As WfcD
         known.Versions = one.Versions
         known.ReadOnly = one.ReadOnly
         If Not known.SaveFacts() Then Problem = "The address book cannot be saved in " & home & ".": Exit Function
+        known.Files.Follow
         allBooks.Remove known.Id
         PlaceBook known
     Next
@@ -438,6 +476,7 @@ Public Function SyncAccount(ByVal account As ContactAccount, report As String) A
         BadSignIn = True
         Exit Function
     End If
+    LookAtFiles
     Set client = account.NewClient(Lively)
     Set working = client
     TellProgress account.Name & ": Signing in..."

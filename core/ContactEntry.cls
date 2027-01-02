@@ -23,6 +23,15 @@ Public HasConflict As Boolean
 Public Problem As String        ' why the server did not take it
 Public BookId As String
 
+' Its file in the Contacts folder: see ContactFolder.
+Public FileName As String
+Public FileStamp As String
+Public CardStamp As String      ' of the program's copy when the file was written
+Public FileOwnName As Boolean   ' the program chose the name
+Public Due As Boolean           ' the file is not as the card
+Public Seen As Long
+Public Absent As Double         ' since when it is missing
+
 Private Sub Class_Initialize()
     Set Item = New WfcDavItem
 End Sub

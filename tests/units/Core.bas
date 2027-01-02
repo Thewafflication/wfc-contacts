@@ -262,6 +262,7 @@ Private Sub TestJournal()
     folder = PathJoin(work, "journal\books\" & book.Id)
     library.CloseHome
     ' A line cut off in the middle, a card without a line, a line without a card.
+    ' (Each has its file in the Contacts folder, from which the last comes back.)
     text = ReadFileText(PathJoin(folder, "journal.txt"))
     WriteFileText PathJoin(folder, "journal.txt"), Left$(text, Len(text) - 20)
     WriteFileText PathJoin(folder, "cards\mine.vcf"), "BEGIN:VCARD" & vbCrLf & "VERSION:3.0" & vbCrLf & "FN:Put there" & vbCrLf & "N:;;;;" & vbCrLf & "UID:x" & vbCrLf & "END:VCARD" & vbCrLf
@@ -270,7 +271,7 @@ Private Sub TestJournal()
         If names(i) <> "mine.vcf" And names(i) <> entry.Item.Id & ".vcf" Then RemoveFile PathJoin(folder, "cards\" & names(i)): Exit For
     Next
     Set library = NewLibrary("journal")
-    Check "after a crash", library.Books(1).Visible().Count, 5
+    Check "after a crash", library.Books(1).Visible().Count, 6
     Check "card without a line", library.Find("p5", Nothing).Count, 1
     Check "file put there", library.Find("put there", Nothing).Count, 1
     Set entry = library.Find("p5", Nothing)(1)
@@ -280,8 +281,8 @@ Private Sub TestJournal()
     Next
     library.CloseHome
     Set library = NewLibrary("journal")
-    Check "the journal stays small", UBound(Split(ReadFileText(PathJoin(folder, "journal.txt")), vbLf)), 5
-    Check "and whole", library.Books(1).Visible().Count, 5
+    Check "the journal stays small", UBound(Split(ReadFileText(PathJoin(folder, "journal.txt")), vbLf)), 6
+    Check "and whole", library.Books(1).Visible().Count, 6
     library.CloseHome
 End Sub
 

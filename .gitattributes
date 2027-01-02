@@ -10,3 +10,5 @@
 *.py eol=lf
 *.vcf -text
 *.frx binary
+*.res binary
+tests/data/** -text

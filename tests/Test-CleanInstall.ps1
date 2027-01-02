@@ -138,6 +138,6 @@ for ($i = 0; $i -lt 100 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseco
 Check 'folder is gone' (Test-Path $folder) 'False'
 Check 'entry is gone' (Test-Path $entry) 'False'
 Check 'shortcuts are gone' "$(Test-Path $links[0]) $(Test-Path $links[1])" 'False False'
-Check 'the contacts stay' (@(Get-ChildItem "$Out\home" -Recurse -Filter *.vcf).Count) 1
+Check 'the contacts stay' (@(Get-ChildItem "$Out\home\Contacts" -Recurse -Filter *.vcf).Count) 1
 "$good passed, $bad failed"
 exit $bad

@@ -24,20 +24,24 @@ Private entries As Collection   ' by Id
 Private uids As Collection      ' the Ids by UID
 Private journalLines As Long
 Private saveFailed As Boolean
+Private shelf As ContactFolder  ' the files that everybody sees
 
 Private Sub Class_Initialize()
     Set entries = New Collection
     Set uids = New Collection
+    Set shelf = New ContactFolder
 End Sub
 
 ' ----- The folder
 
-Public Function Create(ByVal path As String) As Boolean
+Public Function Create(ByVal path As String, ByVal above As String) As Boolean
     folder = path
+    shelf.Attach Me, folder, above
     Create = MakeFolder(PathJoin(folder, "cards")) And SaveFacts()
 End Function
 
-Public Function Load(ByVal path As String) As Boolean
+' `above` is the folder in which the one with the files is.
+Public Function Load(ByVal path As String, ByVal above As String) As Boolean
     Dim line_ As Variant, at As Long, value As String, entry As ContactEntry, text As String, name_ As Variant
     Dim known As ContactEntry, lost As New Collection, card As ContactCard
     folder = path
@@ -107,6 +111,7 @@ Public Function Load(ByVal path As String) As Boolean
         End If
     Next
     If journalLines > entries.Count * 2 + 200 Then Compact
+    shelf.Attach Me, folder, above
     Load = True
 End Function
 
@@ -148,6 +153,21 @@ Private Sub Drop(ByVal entry As ContactEntry)
     Forget entry.Item.Id
 End Sub
 
+Public Property Get Files() As ContactFolder
+    Set Files = shelf
+End Property
+
+' The program's copy of a card.
+Public Property Get CardFile(ByVal entry As ContactEntry) As String
+    CardFile = CardPath(entry.Item.Id)
+End Property
+
+' Writes a card: the copy first, then the file that everybody sees.
+Private Sub WriteBoth(ByVal entry As ContactEntry, ByVal text As String)
+    WriteCard CardPath(entry.Item.Id), text
+    shelf.PutOut entry
+End Sub
+
 Private Function CardPath(ByVal id_ As String) As String
     CardPath = PathJoin(folder, "cards\" & id_ & ".vcf")
 End Function
@@ -172,6 +192,14 @@ Private Sub PutAside(ByVal path As String, ByVal id_ As String)
     target = PathJoin(folder, "removed")
     MakeFolder target
     MoveFile path, PathJoin(target, id_ & "-" & UtcStamp() & "-" & Left$(NewUuid(), 4) & ".vcf")
+End Sub
+
+' Keeps bytes that no card has any more among the removed ones.
+Public Sub PutTextAside(ByVal name_ As String, bytes() As Byte, ByVal size As Long)
+    Dim target As String
+    target = PathJoin(folder, "removed")
+    MakeFolder target
+    If Not WriteFileBytes(PathJoin(target, name_ & "-" & UtcStamp() & "-" & Left$(NewUuid(), 4) & ".vcf"), bytes, size) Then saveFailed = True
 End Sub
 
 ' True when something could not be written since the last call.
@@ -231,6 +259,27 @@ Public Function Visible() As Collection
     Set Visible = all
 End Function
 
+' The contact that a card without a UID was saved as before: all it says is
+' the same.
+Public Function Twin(ByVal card_ As ContactCard) As ContactEntry
+    Dim entry As ContactEntry, before As ContactCard, name_ As String, mine As WfcDavComponent
+    name_ = card_.DisplayName
+    For Each entry In Visible()
+        If entry.Name = name_ Then
+            Set before = Card(entry)
+            If Not before Is Nothing Then
+                ConvertCard before.Component, card_.Version
+                before.Component.RemoveAll "UID"
+                before.Component.RemoveAll "REV"
+                Set mine = card_.Component.Copy()
+                mine.RemoveAll "REV"
+                If before.Component.First("FN") Is Nothing Or mine.First("FN") Is Nothing Then mine.SetText "FN", name_
+                If SameComponents(before.Component, mine) Then Set Twin = entry: Exit Function
+            End If
+        End If
+    Next
+End Function
+
 ' What the server does not know yet.
 Public Property Get Waiting() As Long
     Dim entry As ContactEntry
@@ -265,6 +314,8 @@ Public Function Save(ByVal card_ As ContactCard, ByVal entry As ContactEntry, Op
         entry.Describe card_
         Remember entry
     Else
+        ' (Somebody wrote the file meanwhile: the user compares both.)
+        If shelf.LookAt(entry) Then KeepMine entry
         If Not entry.Item.Changed And entry.Item.Path <> "" Then WriteCard BasePath(entry.Item.Id), CardText(entry)
         entry.Item.Changed = True
         entry.Item.Revision = entry.Item.Revision + 1
@@ -272,13 +323,46 @@ Public Function Save(ByVal card_ As ContactCard, ByVal entry As ContactEntry, Op
         DescribeAgain entry, card_
     End If
     Note entry
-    WriteCard CardPath(entry.Item.Id), card_.Format()
+    WriteBoth entry, card_.Format()
     Set Save = entry
 End Function
+
+' A card that came from a file which somebody changed.
+Public Sub TakeFile(ByVal entry As ContactEntry, ByVal card_ As ContactCard, ByVal text As String)
+    If Not entry.Item.Changed And Not entry.Item.Deleted And entry.Item.Path <> "" Then WriteCard BasePath(entry.Item.Id), CardText(entry)
+    entry.Item.Changed = True
+    entry.Item.Deleted = False
+    entry.Item.Revision = entry.Item.Revision + 1
+    entry.Problem = ""
+    DescribeAgain entry, card_
+    Note entry
+    WriteCard CardPath(entry.Item.Id), text
+End Sub
+
+' A card from a file that somebody put there.
+Public Function AddFile(ByVal card_ As ContactCard, ByVal text As String) As ContactEntry
+    Dim entry As New ContactEntry
+    entry.Item.Id = NewUuid()
+    entry.Item.Changed = True
+    entry.Describe card_
+    Remember entry
+    Note entry
+    WriteCard CardPath(entry.Item.Id), text
+    Set AddFile = entry
+End Function
+
+' Another version of a card, for the user to compare.
+Public Sub KeepText(ByVal entry As ContactEntry, ByVal text As String)
+    PutAside ConflictPath(entry.Item.Id), entry.Item.Id & "-mine"
+    WriteCard ConflictPath(entry.Item.Id), text
+    entry.HasConflict = True
+    Note entry
+End Sub
 
 ' Deletes a card here; the server hears of it at the next synchronization.
 Public Sub Delete(ByVal entry As ContactEntry)
     If ReadOnly Then Exit Sub
+    shelf.TakeAway entry
     If entry.Item.Path = "" Then
         Drop entry
     Else
@@ -386,6 +470,7 @@ Private Sub TakeTheirs(ByVal entry As ContactEntry, ByVal etag As String, ByVal 
     WriteCard CardPath(entry.Item.Id), data
     entry.Item.ETag = etag
     Note entry
+    shelf.PutOut entry
     RemoveFile BasePath(entry.Item.Id)
 End Sub
 
@@ -393,6 +478,7 @@ Private Sub WfcDavStore_Updated(ByVal item As WfcDavItem, ByVal etag As String, 
     Dim entry As ContactEntry, theirs As ContactCard, mine As ContactCard, base As ContactCard
     Dim merged As WfcDavComponent, result As ContactCard
     Set entry = EntryOf(item.Id)
+    shelf.LookAt entry
     Set theirs = ReadCardText(data)
     If item.Changed And Not item.Deleted And Not theirs Is Nothing Then
         Set mine = Card(entry)
@@ -411,7 +497,7 @@ Private Sub WfcDavStore_Updated(ByVal item As WfcDavItem, ByVal etag As String, 
                             item.Revision = item.Revision + 1
                             DescribeAgain entry, result
                             Note entry
-                            WriteCard CardPath(item.Id), result.Format()
+                            WriteBoth entry, result.Format()
                             Exit Sub
                         End If
                     Else
@@ -436,12 +522,14 @@ End Function
 Private Sub WfcDavStore_Gone(ByVal item As WfcDavItem)
     Dim entry As ContactEntry
     Set entry = EntryOf(item.Id)
+    shelf.LookAt entry
     If item.Changed Then
         item.Path = ""
         item.ETag = ""
         Note entry
         RemoveFile BasePath(item.Id)
     Else
+        shelf.TakeAway entry
         Drop entry
         PutAside CardPath(item.Id), item.Id
         PutAside ConflictPath(item.Id), item.Id & "-mine"
@@ -456,7 +544,7 @@ Private Sub WfcDavStore_Sent(ByVal item As WfcDavItem, ByVal path As String, ByV
     item.ETag = etag
     entry.Problem = ""
     If item.Revision = revision Then
-        If data <> CardText(entry) Then WriteCard CardPath(item.Id), data    ' (converted for the server)
+        If data <> CardText(entry) Then WriteBoth entry, data    ' (converted for the server)
         item.Changed = False
         Note entry
         RemoveFile BasePath(item.Id)
