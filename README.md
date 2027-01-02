@@ -14,8 +14,8 @@ Two programs use the same address book:
 
 ## Install
 
-Run `wfc-contacts-setup-<x64, x86 or arm64>-<version>.exe`; [Build](#build) says how to make
-it. It installs for you only, without administrator rights, and puts Contacts
+Run `wfc-contacts-setup-<x64, x86 or arm64>-<version>.exe` of the
+[latest release](https://github.com/Thewafflication/wfc-contacts/releases/latest). It installs for you only, without administrator rights, and puts Contacts
 in the start menu. Run a newer one to update. Windows lists it under **Installed
 apps**, where you can remove it; your contacts stay.
 
@@ -25,8 +25,20 @@ code is 0 when all went well.
 
 The setup program is not signed, so Windows may warn about it after a download.
 
-`wfc-contacts-<x64, x86 or arm64>-<version>.zip` has the same programs without a
-setup: unpack it anywhere and start `contacts.exe`.
+Or let [WPM](https://github.com/Thewafflication/wpm) do it: each release is a
+signed WPM repository. WPM runs the same setup program without a window, for the
+user who runs WPM:
+
+```powershell
+curl.exe -LO https://github.com/Thewafflication/wfc-contacts/releases/latest/download/wfc-release.public
+wpm trust add wfc-release.public
+wpm repo add https://github.com/Thewafflication/wfc-contacts/releases/latest/download
+wpm update
+wpm install wfc-contacts
+```
+
+Later, `wpm update` and `wpm upgrade wfc-contacts`. To remove it:
+`wpm remove wfc-contacts-<x64, x86 or arm64>-<version>`.
 
 ## What works
 
@@ -83,7 +95,7 @@ The programs are in `bin` then. On a PC without the Visual C++ runtime they may
 need its [installer](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
 
 To give Contacts away, build it with a WFC that has the runtime linked in. This
-writes the setup program to `out/installer` and the package to `out/package`:
+writes the setup program to `out/installer`:
 
 ```powershell
 ./installer/Build-Wfc.ps1

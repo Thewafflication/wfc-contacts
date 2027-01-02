@@ -1,14 +1,13 @@
 <#
 .SYNOPSIS
-Builds the package without a setup program: out/package/wfc-contacts-<arch>-<version>.zip.
+Builds both programs as they are given away: out/package/<arch>.
 
 .DESCRIPTION
-It builds both programs and gives them their icon and the present look of
-Windows. The files also stay in out/package/<arch>, where Build-Installer.ps1
-takes them. The version is that of app/contacts.vbp.
+It gives them their icon and the present look of Windows. Build-Installer.ps1
+takes them from there.
 
 .PARAMETER Wfc
-The wfc.exe to build with, of the same architecture. To give the package away,
+The wfc.exe to build with, of the same architecture. To give them away,
 take one with the Visual C++ runtime linked in (Build-Wfc.ps1).
 #>
 [CmdletBinding()]
@@ -18,8 +17,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $tools = "$root/lib/wfc-setup/tools"
 if (-not (Test-Path $tools)) { throw 'lib/wfc-setup is empty. Run: git submodule update --init' }
-$project = [IO.File]::ReadAllText("$root/app/contacts.vbp")
-$version = ('Major', 'Minor', 'Revision' | ForEach-Object { [regex]::Match($project, "(?m)^${_}Ver=(\d+)").Groups[1].Value }) -join '.'
 $folder = "$root/out/package/$Arch"
 
 & "$root/Build.ps1" -Wfc $Wfc -Output $folder | Out-Host
@@ -34,6 +31,4 @@ if ([Text.Encoding]::Latin1.GetString($bytes).Contains('VCRUNTIME140.dll')) {
     Write-Warning 'These programs need the Visual C++ runtime, which a new Windows does not have. See docs/design.md.'
 }
 Copy-Item "$root/LICENSE" "$folder/LICENSE.txt"
-$zip = "$root/out/package/wfc-contacts-$Arch-$version.zip"
-Compress-Archive ('contacts.exe', 'contactctl.exe', 'LICENSE.txt' | ForEach-Object { "$folder/$_" }) $zip -Force
-Get-Item $zip
+Get-Item $folder

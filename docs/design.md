@@ -92,3 +92,20 @@ shows under **Open with** for `.vcf`. It never makes itself the standard program
 Programs that the released WFC builds need the Visual C++ runtime, which a new
 Windows does not have. `installer/Build-Wfc.ps1` builds the same version of WFC
 with the runtime linked in, and programs made with that one do not need it.
+
+## Releases
+
+`installer/Build-WpmPackage.ps1` packs the setup program for WPM, and the
+scripts of the package run it silently. So there is one Contacts on a PC,
+whichever way it came. An update does not run the removal of the version before;
+when that one is removed from WPM later, its script sees a newer version and
+leaves it alone.
+
+Raise the version in both projects, write `docs/releases/<version>.md`, and push
+a tag with the version. The workflow Release builds and tests for each
+processor, signs the packages with the key whose public half is in
+`release_keys`, installs them on clean machines, publishes with `index.json` and
+`SHA256SUMS`, and installs once more from the public address. Started by hand it
+publishes nothing. The setup programs have no Authenticode signature: WFC up to
+0.9.22 does not find its project any more in an .exe that something was appended
+to.

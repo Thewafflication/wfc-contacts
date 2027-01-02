@@ -1,0 +1,194 @@
+# A version tag builds and tests everything, packs and signs the WPM packages,
+# installs them on clean machines, publishes the release and tries its public
+# address. The release is a WPM repository (index.json).
+#
+# Started by hand it publishes nothing: with dry_run the packages are unsigned,
+# without it they are signed and checked too.
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Unsigned packages, without the release key
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  NAME: wfc-contacts
+  # The scripts for the index of a release are WFC's.
+  WFC_SCRIPTS: 0.9.22
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: pwsh
+        run: |
+          $versions = foreach ($project in 'app/contacts.vbp', 'cli/contactctl.vbp') {
+            $text = Get-Content -Raw $project
+            ('Major', 'Minor', 'Revision' | ForEach-Object { [regex]::Match($text, "(?m)^${_}Ver=(\d+)").Groups[1].Value }) -join '.'
+          }
+          $version = $versions[0]
+          if ($versions[1] -ne $version) { throw "The projects have different versions: $versions" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne $version) { throw "The tag is $env:GITHUB_REF_NAME, the projects are $version." }
+            if (-not (Test-Path "docs/releases/$version.md")) { throw "docs/releases/$version.md is missing." }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    name: WPM packages
+    needs: [check, build]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Thewafflication/wfc
+          ref: ${{ env.WFC_SCRIPTS }}
+          path: wfc
+          sparse-checkout: |
+            scripts
+            release_keys
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ env.NAME }}-*
+          path: out/setup
+          merge-multiple: true
+      - name: Pack and sign
+        shell: pwsh
+        env:
+          WPM_PRIVATE_KEY: ${{ secrets.WPM_RELEASE_PRIVATE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $sign = @{}
+          $key = "$env:RUNNER_TEMP/release.private"
+          $wpm = ./installer/Get-Wpm.ps1
+          $env:WPM_DATA_DIR = "$env:RUNNER_TEMP/wpm-data"
+          try {
+            if ($env:DRY_RUN -ne 'true') {
+              if ([string]::IsNullOrWhiteSpace($env:WPM_PRIVATE_KEY)) { throw 'The secret WPM_RELEASE_PRIVATE_KEY is missing.' }
+              [IO.File]::WriteAllText($key, $env:WPM_PRIVATE_KEY)
+              $sign.SigningKey = $key
+            }
+            foreach ($arch in 'x86', 'x64', 'arm64') {
+              ./installer/Build-WpmPackage.ps1 -Setup "out/setup/$env:NAME-setup-$arch-$env:VERSION.exe" -Wpm $wpm @sign
+            }
+          } finally { Remove-Item $key -Force -ErrorAction SilentlyContinue }
+          ./wfc/scripts/New-WpmReleaseIndex.ps1 -Directory out/packages -Tag $env:VERSION
+          Get-Content out/packages/index.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out/packages/*
+          if-no-files-found: error
+
+  verify:
+    name: Install ${{ matrix.arch }}
+    needs: [check, pack]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86, runner: windows-2022 }
+          - { arch: x64, runner: windows-2022 }
+          - { arch: arm64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Thewafflication/wfc
+          ref: ${{ env.WFC_SCRIPTS }}
+          path: wfc
+          sparse-checkout: |
+            scripts
+            release_keys
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: out/packages
+      - name: Check the key, the checksums, the index and the signatures
+        if: inputs.dry_run != true
+        shell: pwsh
+        run: |
+          if ((Get-FileHash release_keys/wfc-release.public).Hash -ne (Get-FileHash wfc/release_keys/wfc-release.public).Hash) { throw 'The public key is not that of WFC.' }
+          $env:WPM_DATA_DIR = "$env:RUNNER_TEMP/wpm-check"
+          ./wfc/scripts/Test-WpmRelease.ps1 -Directory out/packages -Count 3 -PublicKey release_keys/wfc-release.public -Wpm (./installer/Get-Wpm.ps1 -Arch ${{ matrix.arch }})
+      - name: Install, start and remove
+        shell: pwsh
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $trust = if ($env:DRY_RUN -eq 'true') { @{} } else { @{ Key = 'release_keys/wfc-release.public' } }
+          ./tests/Test-WpmPackage.ps1 -Package "out/packages/$env:NAME-${{ matrix.arch }}-$env:VERSION.zip" -Arch ${{ matrix.arch }} -Version $env:VERSION -Wpm (./installer/Get-Wpm.ps1 -Arch ${{ matrix.arch }}) @trust
+
+  publish:
+    name: Publish
+    needs: [check, verify]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{packages,wfc-contacts-*}"
+          path: release
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          cp release_keys/wfc-release.public release/
+          cd release
+          test -f index.json
+          sha256sum "$NAME"-setup-*.exe wfc-release.public >> SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          test "$(ls | wc -l)" = 9 && test "$(wc -l < SHA256SUMS)" = 8
+          gh release create "$VERSION" ./* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "WFC Contacts $VERSION" --notes-file "../docs/releases/$VERSION.md"
+
+  public:
+    name: Install ${{ matrix.arch }} from the public address
+    needs: [check, publish]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86, runner: windows-2022 }
+          - { arch: x64, runner: windows-2022 }
+          - { arch: arm64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, start and remove
+        shell: pwsh
+        run: |
+          $address = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download"
+          Invoke-WebRequest "$address/wfc-release.public" -OutFile "$env:RUNNER_TEMP/wfc-release.public"
+          ./tests/Test-WpmPackage.ps1 -Repository $address -Key "$env:RUNNER_TEMP/wfc-release.public" -Arch ${{ matrix.arch }} -Version ${{ needs.check.outputs.version }} -Wpm (./installer/Get-Wpm.ps1 -Arch ${{ matrix.arch }})

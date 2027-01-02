@@ -1,4 +1,4 @@
-# Builds and tests the package and the setup program for each architecture. What
+# Builds and tests the programs and the setup program for each architecture. What
 # a run leaves are files to look at: this publishes nothing.
 name: CI
 
@@ -6,6 +6,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -50,15 +51,13 @@ jobs:
           name: wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}-static
           path: out/wfc-${{ env.WFC_VERSION }}-${{ matrix.arch }}/wfc.exe
           retention-days: 7
-      - name: Build the package and the setup program
+      - name: Build the programs and the setup program
         shell: pwsh
         run: ./installer/Build-Installer.ps1 -Arch ${{ matrix.arch }} -Wfc "$PWD/out/wfc-$env:WFC_VERSION-${{ matrix.arch }}/wfc.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: wfc-contacts-${{ matrix.arch }}
-          path: |
-            out/package/*.zip
-            out/installer/*.exe
+          path: out/installer/*.exe
           if-no-files-found: error
       - name: Test
         shell: pwsh

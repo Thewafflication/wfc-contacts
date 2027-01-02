@@ -3,7 +3,7 @@
 Builds the setup program of WFC Contacts: out/installer/wfc-contacts-setup-<arch>-<version>.exe.
 
 .DESCRIPTION
-It builds the package (Build-Package.ps1) and puts its programs into one setup
+It builds the programs (Build-Package.ps1) and puts its programs into one setup
 program. The version is that of app/contacts.vbp.
 
 .PARAMETER Wfc
