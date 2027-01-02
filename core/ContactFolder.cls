@@ -12,6 +12,7 @@ Option Explicit
 ' rules.
 
 Public Trouble As String        ' "", "folder" (it is not there) or "many"
+Public CountMoved As Long       ' contacts of 0.2 that got their first file just now
 Public CountMissing As Long     ' files that are gone, when Trouble is "many"
 Public CountUnreadable As Long  ' files that no card could be read from
 Public CountDue As Long         ' contacts whose file could not be written
@@ -75,6 +76,7 @@ Public Sub Attach(ByVal owner As ContactBook, ByVal stateFolder As String, ByVal
             End If
         End If
     Next
+    If folderName = "" Then CountMoved = book.Visible().Count
     For Each entry In book.Visible()
         If entry.FileName <> "" Then If LinkOf(entry.FileName) <> entry.Item.Id Then entry.FileName = entry.FileName & "?"
     Next

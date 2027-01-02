@@ -461,6 +461,8 @@ Public Sub Start(ByVal opened As ContactLibrary, ByVal fileName As String)
     If library.Books.Count = 1 And shown.Count = 0 And library.Accounts.Count = 0 Then _
         lblStatus.Caption = "Add an account or import a file to begin. All works without an account too."
     mnuAutomatic.Checked = library.Setting("automatic") <> "0"
+    If library.CountMoved > 0 Then _
+        MsgBox "Your " & library.CountMoved & " contacts are files in" & vbCrLf & library.CardsFolder & vbCrLf & "now, where you can change them too. Other programs can see them there.", vbInformation, "Contacts"
     quickTest = Val(Environ$("WFC_CONTACTS_TEST_SECONDS"))
     SyncIn 2
     tmrAuto.Enabled = True

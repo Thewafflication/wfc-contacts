@@ -125,6 +125,14 @@ Public Function LookAtFiles() As Long
     Next
 End Function
 
+' How many contacts of version 0.2 got their first files at this start.
+Public Property Get CountMoved() As Long
+    Dim book As ContactBook
+    For Each book In allBooks
+        If book.Files.Path <> "" Then CountMoved = CountMoved + book.Files.CountMoved
+    Next
+End Property
+
 ' The contact whose file this is, or Nothing.
 Public Function EntryOfFile(ByVal path As String) As ContactEntry
     Dim book As ContactBook, at As Long

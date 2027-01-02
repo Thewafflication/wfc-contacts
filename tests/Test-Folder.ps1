@@ -140,6 +140,31 @@ $null = Invoke-Contacts $place 'books'
 Check 'other files' "$([IO.File]::ReadAllText("$dir\Notes.txt"))$([IO.File]::ReadAllText("$dir\Jane.contact"))$(Test-Path "$dir\Sub.vcf")" 'xyTrue'
 Check 'a second look changes nothing' ((Listed $place) -eq (Listed $place)) 'True'
 
+# ----- Changed here and in the file at once, locked, or not to be changed
+$place = New-Place 'both' 'Ann', 'Bob', 'Cid'
+$dir = "$place\Contacts\Contacts"
+$copy = Get-ChildItem "$place\books\*\cards\*.vcf" | Where-Object { (Get-Content -Raw $_).Contains('FN:Ann') }
+Edit $copy.FullName 'TEL:1' 'TEL:2'
+Edit "$dir\Ann.vcf" 'TEL:1' 'TEL:3'
+$null = Invoke-Contacts $place 'books'
+$said = Invoke-Contacts $place 'conflicts'
+Check 'both versions are kept' "$($said.Contains('TEL:2')) $($said.Contains('TEL:3'))" 'True True'
+$lock = [IO.File]::Open("$dir\Bob.vcf", 'Open', 'Read', 'None')
+Write-Card "$Work\bob.vcf" 'FN:Bob/nUID:bob/nTEL:9'
+$null = Invoke-Contacts $place 'import', "$Work\bob.vcf"
+CheckHas 'a locked file is told' (Invoke-Contacts $place 'list') '1 files cannot be written'
+$lock.Close()
+$null = Invoke-Contacts $place 'list'
+CheckHas 'and written later' ([IO.File]::ReadAllText("$dir\Bob.vcf")) 'TEL:9'
+$facts = (Get-ChildItem "$place\books\*\book.txt").FullName
+Edit $facts 'readonly=0' 'readonly=1'
+Edit "$dir\Cid.vcf" 'TEL:1' 'TEL:mine'
+Remove-Item "$dir\Bob.vcf"
+Write-Card "$dir\Dan.vcf" 'FN:Dan/nUID:dan'
+Check 'read only: no new contact' (Listed $place) 'Ann|Bob|Cid'
+Check 'its files come back' "$(Names $dir) $([IO.File]::ReadAllText("$dir\Cid.vcf").Contains('mine'))" 'Ann|Bob|Cid|Dan False'
+Check 'the other text is kept aside' (@(Get-ChildItem "$place\books\*\removed\*.vcf" | Where-Object { (Get-Content -Raw $_).Contains('mine') }).Count) 1
+
 # ----- Many files gone
 $place = New-Place 'many' (1..12 | ForEach-Object { "P$_" })
 $dir = "$place\Contacts\Contacts"
@@ -252,4 +277,13 @@ Check 'window, exit code' $run.Code 0
 CheckHas 'a new file shows' $run.Text '7 contacts'
 CheckHas 'and asks about many' $run.Text '4 contact files of Contacts are gone. What shall happen?'
 Check 'writes them again' (Names $dir) 'W1|W2|W3|W4|W5|W6|Walter'
+# A double click on a file of the folder selects the contact and imports nothing.
+$run = Invoke-Ui -Program "$Programs\contacts.exe" -Arguments "$dir\W5.vcf" -Script 'wait 500', 'get frmMain.lblName caption', 'get frmMain.lblStatus caption', 'click frmMain.mnuExit' `
+    -Folder "$Work\open-ui" -Environment @{ WFC_CONTACTS_HOME = $place }
+CheckHas 'a file of the folder opened' $run.Text 'lblName.caption = W5'
+CheckHas 'nothing imported' $run.Text '7 contacts'
+# The first start after 0.2 says where the contacts are.
+Copy-Item -Recurse "$Root/tests/data/home-0.2" "$Work\first"
+$run = Invoke-Ui -Program "$Programs\contacts.exe" -Script 'answer msgbox 1', 'wait 1000', 'click frmMain.mnuExit' -Folder "$Work\first-ui" -Environment @{ WFC_CONTACTS_HOME = "$Work\first" }
+Check 'the first start after 0.2' "$($run.Code) $(@(Get-ChildItem "$Work\first\Contacts\*\*.vcf").Count)" '0 17'
 Report
