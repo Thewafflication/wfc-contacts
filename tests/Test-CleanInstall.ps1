@@ -145,10 +145,21 @@ $contacts = $Icon
 $Icon = Join-Path (Split-Path $contacts) 'folder.ico'
 if (Test-Path $Icon) { Check 'icon of the address book' (Get-ShellIcon $book 'folder') 'ours' }
 if ($session) {
-    Copy-Item "$Out\one.vcf" "$book\Another.vcf"
-    Start-Process explorer.exe "`"$place`""
-    Start-Sleep 6
-    Save-Screen 'explorer'
+    # Two pictures of how Explorer shows it, with large icons.
+    foreach ($name in 'Family', 'Work') { $null = & "$folder\contactctl.exe" add-book $name }
+    foreach ($name in 'Ann Adams', 'Jane Doe', 'Mary Smith', 'Otto Example') {
+        [IO.File]::WriteAllText("$book\$name.vcf", "BEGIN:VCARD`r`nVERSION:4.0`r`nFN:$name`r`nEND:VCARD`r`n")
+    }
+    $null = & "$folder\contactctl.exe" list
+    foreach ($one in @('explorer', $place), @('explorer-book', $book)) {
+        Start-Process explorer.exe "`"$($one[1])`""
+        Start-Sleep 5
+        $shown = @((New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.Document.Folder.Self.Path -eq $one[1] })
+        if ($shown) { $shown[0].Document.CurrentViewMode = 1; $shown[0].Document.IconSize = 96; $shown[0].Left = 150; $shown[0].Top = 60; $shown[0].Width = 800; $shown[0].Height = 480 }
+        Start-Sleep 2
+        Save-Screen $one[0]
+        if ($shown) { $shown[0].Quit() }
+    }
 }
 # The same folder, moved by the user.
 Add-Type -Namespace Clean -Name Known -MemberDefinition '[DllImport("shell32", CharSet = CharSet.Unicode)] public static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);'
