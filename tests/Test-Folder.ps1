@@ -72,7 +72,7 @@ $ini = Get-Item -Force "$folder\desktop.ini"
 CheckHas 'desktop.ini' ([IO.File]::ReadAllText($ini, [Text.Encoding]::Unicode)) "IconResource=folder.ico,0`r`nInfoTip=Address book My friends & co"
 Check 'is hidden, of the system' $ini.Attributes 'Hidden, System'
 Check 'the folder is marked' ((Get-Item $folder).Attributes.HasFlag([IO.FileAttributes]::ReadOnly)) 'True'
-Check 'the icon lies there' (Get-FileHash (Get-Item -Force "$folder\folder.ico")).Hash (Get-FileHash "$Root/installer/art/folder.ico").Hash
+Check 'the icon lies there' (Get-FileHash "$folder\folder.ico" -ErrorAction SilentlyContinue).Hash (Get-FileHash "$Root/installer/art/folder.ico").Hash
 
 # ----- What somebody does to the files
 $place = New-Place 'hand' 'Ann', 'Bob', 'Cid', 'Dora', 'Emil'
@@ -115,6 +115,8 @@ CheckHas 'and keeps the contact' $said 'Dora'
 [IO.File]::WriteAllText("$dir\Emil.vcf", $whole)
 Write-Card "$dir\Half.vcf" 'FN:Half'
 Remove-Item "$dir\Empty.vcf"
+$raw = Invoke-Contacts $place 'list'
+if (-not $raw.Contains('Emil')) { "note  $raw"; Get-Content "$place\books\*\files.txt" | ForEach-Object { "note  $_" }; Get-Content "$dir\*.vcf" | ForEach-Object { "note  $_" } }
 Check 'whole now' (Listed $place) 'Anna|Dora|Emil|Half|Robert'
 CheckHas 'got a UID' ([IO.File]::ReadAllText("$dir\Half.vcf")) 'UID:'
 # Several cards in a file, one without a UID, then once more.
@@ -190,6 +192,7 @@ Check 'only the folder left' (Listed $place) 'Meanwhile|P4|P5|P6|P7|P8|P9'
 Check 'no second one' ((Get-ChildItem "$place\Contacts").Name -join '|') 'Contacts'
 
 # ----- With a server
+$book = 'My work & co'
 $one = "$Work\one"; $two = "$Work\two"; $address = "${Server}weak/"
 foreach ($place in $one, $two) { $null = Invoke-Contacts $place ('add-account', $address, '--user', 'eva') $password }
 $dir = "$one\Contacts\$book"; $other = "$two\Contacts\$book"

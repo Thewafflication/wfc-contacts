@@ -242,7 +242,7 @@ Private Function Style() As Boolean
     path_ = Path
     On Error Resume Next
     If Not FileThere(PathJoin(path_, "folder.ico")) Then
-        icon = LoadResData("FOLDER", "ICONFILE")
+        icon = LoadResData("FOLDER", "ICONS")
         If Err.Number = 0 Then WriteFileBytes PathJoin(path_, "folder.ico"), icon, UBound(icon) + 1
     End If
     On Error GoTo 0

@@ -111,7 +111,9 @@ def folder(size):
 
 
 def resource(kind, name, data):
-    """A .res file with one entry, for LoadResData(name, kind)."""
+    """A .res file with one entry, for LoadResData(name, kind).
+
+    WFC 0.9.22 finds it only when `kind` has an odd number of letters."""
     def entry(head, body):
         head += bytes(-len(head) % 4)
         return struct.pack('<II', len(body), 8 + len(head) + 16) + head + struct.pack('<IHHII', 0, 0x30, 1033, 0, 0) + \
@@ -164,7 +166,7 @@ def ico(sizes, draw=icon):
 (HERE / 'contacts.ico').write_bytes(ico([16, 20, 24, 32, 40, 48, 64, 256]))
 
 (HERE / 'folder.ico').write_bytes(ico([16, 20, 24, 32, 48, 64, 256], folder))
-(HERE / '../../core/Folder.res').write_bytes(resource('ICONFILE', 'FOLDER', (HERE / 'folder.ico').read_bytes()))
+(HERE / '../../core/Folder.res').write_bytes(resource('ICONS', 'FOLDER', (HERE / 'folder.ico').read_bytes()))
 LARGE.resize((512, 512), Image.LANCZOS).save(HERE / 'contacts.png')
 
 
